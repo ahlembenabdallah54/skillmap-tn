@@ -1,62 +1,89 @@
 
 """
-SKILLMAP TN - Agent Tools
+SKILLMAP TN - Agent Integration Layer
 
-Temporary tools for testing the LangGraph workflow.
-These will later call the real functions developed
-by Members 1, 2, 3 and 4.
+Exposes validated functions to the LangGraph workflow.
+
+Currently uses mock implementations.
+Real implementations from Members 1, 2, 3 and 4
+will be integrated when available.
 """
+
+from src.agents.mock_tools import (
+    get_job_data as mock_get_job_data,
+    extract_job_skills as mock_extract_job_skills,
+    classify_jobs as mock_classify_jobs,
+    analyze_market as mock_analyze_market,
+    calculate_skill_gap as mock_calculate_skill_gap
+)
+
+from src.agents.validation import (
+    validate_jobs,
+    validate_extracted_skills,
+    validate_job_categories,
+    validate_market_analysis,
+    validate_skill_gap
+)
 
 
 def get_job_data():
-    """Temporary tool representing Member 1."""
-    return [
-        {
-            "job_id": "001",
-            "title": "Data Scientist",
-            "description": "Python, SQL, Machine Learning"
-        },
-        {
-            "job_id": "002",
-            "title": "Data Analyst",
-            "description": "Python, Power BI, SQL"
-        }
-    ]
+    """Member 1: Retrieve and validate job offers."""
+
+    jobs = mock_get_job_data()
+    validate_jobs(jobs)
+
+    return jobs
 
 
 def extract_job_skills(jobs):
-    """Temporary tool representing Member 2."""
-    return {
-        "Python": 2,
-        "SQL": 2,
-        "Machine Learning": 1,
-        "Power BI": 1
-    }
+    """Member 2: Extract and validate skill frequencies."""
+
+    validate_jobs(jobs)
+
+    skills = mock_extract_job_skills(jobs)
+    validate_extracted_skills(skills)
+
+    return skills
 
 
 def classify_jobs(jobs):
-    """Temporary tool representing Member 3."""
-    return [
-        {"job_id": "001", "category": "Data & BI"},
-        {"job_id": "002", "category": "Data & BI"}
-    ]
+    """Member 3: Classify and validate job categories."""
+
+    validate_jobs(jobs)
+
+    categories = mock_classify_jobs(jobs)
+    validate_job_categories(categories)
+
+    return categories
 
 
 def analyze_market(skills):
-    """Temporary tool representing Member 4."""
-    return {
-        "most_demanded_skills": ["Python", "SQL"],
-        "total_jobs": 2
-    }
+    """Member 4: Analyze and validate market demand."""
+
+    validate_extracted_skills(skills)
+
+    analysis = mock_analyze_market(skills)
+    validate_market_analysis(analysis)
+
+    return analysis
 
 
 def calculate_skill_gap(student_skills, demanded_skills):
-    """Temporary tool representing Member 4."""
-    missing_skills = [
-        skill for skill in demanded_skills
-        if skill not in student_skills
-    ]
+    """Member 4: Calculate and validate the student's skill gap."""
 
-    return {
-        "missing_skills": missing_skills
-    }
+    gap = mock_calculate_skill_gap(
+        student_skills,
+        demanded_skills
+    )
+
+    # The current mock returns missing_skills only.
+    # matched_skills will be added when the contract is confirmed.
+    if "matched_skills" not in gap:
+        gap["matched_skills"] = [
+            skill for skill in student_skills
+            if skill in demanded_skills
+        ]
+
+    validate_skill_gap(gap)
+
+    return gap

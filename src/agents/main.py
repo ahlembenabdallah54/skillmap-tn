@@ -39,3 +39,9 @@ print("\nStudent skill gap:")
 print(result["skill_gap"])
 
 print("\nWorkflow completed successfully!")
+print("\nCareer recommendations:")
+for recommendation in result["recommendations"]:
+    print("-", recommendation)
+
+print("\nFinal career advisor response:")
+print(result["final_response"])
