@@ -1,6 +1,7 @@
 # SKILLMAP TN - Sprint 0 shared Python dependencies
 # Recommended Python version: 3.11 or 3.12
-
+langgraph==1.2.25
+pytest==9.2.0
 # Data manipulation
 pandas
 numpy
