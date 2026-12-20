@@ -158,7 +158,7 @@ Systems & Networks de 0,25 ; il est ensuite passé à 0,75.
 
 ---
 
-## 7. Limites (à mentionner dans le rapport)
+## 7. Limites
 
 - **Labels produits par un LLM** (Claude), à l'aveugle des prédictions du modèle, avec vérification humaine seulement par sondage. Ce ne sont pas des labels d'experts.
 - **Source unique** (pfebooks) : ce sont des *sujets de PFE*, pas des offres d'emploi. Le modèle n'est pas garanti sur d'autres types d'annonces.
