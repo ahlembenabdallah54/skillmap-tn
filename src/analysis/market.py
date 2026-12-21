@@ -22,6 +22,8 @@ CATEGORIES = (
     "Software Development",
     "Systems & Networks",
     "Cloud / DevOps / Cybersecurity",
+    "Embedded & IoT",
+    "Non-IT",
 )
 
 
