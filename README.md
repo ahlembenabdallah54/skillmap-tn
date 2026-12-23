@@ -53,6 +53,16 @@ The training step is required once: the model file is not stored in Git.
 | Classification | Classifier demo and evaluation (Machine Learning module) |
 | Job monitor | Collection, import and export of offers (Data Engineering module) |
 
+## Web application (React)
+
+A second interface uses the same Python code through a small API. It needs no other installation:
+
+```powershell
+python -m src.api
+```
+
+Then open http://localhost:8000. See [`web/README.md`](web/README.md) to change the pages.
+
 ## Optional settings
 
 Copy `.env.example` to `.env` (never commit `.env`).

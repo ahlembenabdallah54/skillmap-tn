@@ -38,6 +38,7 @@
 | spaCy PhraseMatcher | spaCy, avec repli en Python | Windows bloque spaCy sur certains PC ; aucune différence constatée sur les 560 annonces étiquetées |
 | Le LLM coordonne les outils | Ordre fixé dans LangGraph | Le LLM comprend la demande et formule l'explication ; un ordre fixe évite les appels inutiles |
 | Annonces d'emploi | Principalement des sujets de PFE | Source unique : pfebooks. À présenter comme une limite |
+| Interface Streamlit, FastAPI hors périmètre | Streamlit + application web React/FastAPI | Extension ajoutée après le MVP. Streamlit reste complet ; l'API n'ajoute aucun calcul |
 
 ## Évaluation
 

@@ -66,7 +66,12 @@ def understand_request(text):
     The student must confirm the result before it is used as a profile.
     """
     mentioned = _mentioned_skills(text)
-    rules = {"target_role": identify_role(text), "skills": mentioned, "source": "rules"}
+    role = identify_role(text)
+    # The name of the target role is not a declared skill ("I want to do DevOps")
+    without_role = text
+    for name in [role, *ROLES[role][1]] if role in ROLES else []:
+        without_role = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", without_role, flags=re.IGNORECASE)
+    rules = {"target_role": role, "skills": _mentioned_skills(without_role), "source": "rules"}
     if not is_configured():
         return rules
 

@@ -224,3 +224,6 @@ desktop.ini
 # Pages reelles sauvegardees pour les tests du parser (Module 1)
 tests/fixtures/*
 !tests/fixtures/.gitkeep
+
+# Front end
+node_modules/

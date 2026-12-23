@@ -1,0 +1,175 @@
+"""
+SKILLMAP TN - Web API
+
+Thin layer between the React front end (web/) and the existing Python modules.
+It contains no calculation: every route calls a function of src/agents or src/nlp.
+"""
+
+import logging
+import uuid
+from collections import Counter, OrderedDict
+from functools import lru_cache
+from pathlib import Path
+from threading import Lock
+from typing import Annotated
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, StringConstraints
+
+from src.agents import llm, tools
+from src.agents.graph import run_analysis
+from src.agents.nodes import LIMITS, plan_for
+from src.agents.roles import ROLES, supported_roles
+from src.machine_learning.classifier import ModelNotFoundError
+from src.machine_learning.config import IT_CATEGORIES
+from src.nlp.skill_normalizer import load_taxonomy, normalize_skill
+
+logger = logging.getLogger(__name__)
+STATIC = Path(__file__).with_name("static")          # front end built by `npm run build`
+MAX_ANALYSES = 50
+
+app = FastAPI(title="SKILLMAP TN")
+
+# Last analyses, in memory only: nothing about the student is written to disk
+_analyses: OrderedDict = OrderedDict()
+_lock = Lock()
+
+SkillName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+
+
+class UserRequest(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class Profile(BaseModel):
+    role: str
+    skills: list[SkillName] = Field(default=[], max_length=80)
+    hours_per_week: int = Field(default=8, ge=1, le=60)
+
+
+class PlanChoice(BaseModel):
+    kept: list[SkillName] = Field(max_length=80)
+    approved: bool = False
+
+
+# ------------------------------------------------------------------ errors
+@app.exception_handler(ModelNotFoundError)
+def model_missing(request: Request, error: ModelNotFoundError):
+    return JSONResponse(status_code=503, content={"detail": (
+        "The job classifier is not trained on this computer yet. Stop the server, run "
+        "\"python -m src.machine_learning.train --model linear_svm --with-test\", then start it again.")})
+
+
+@app.exception_handler(tools.NoJobDataError)
+def data_missing(request: Request, error: tools.NoJobDataError):
+    return JSONResponse(status_code=503, content={"detail": str(error)})
+
+
+# ------------------------------------------------------------------ routes
+@app.get("/api/options")
+def options():
+    """Values of the form."""
+    return {
+        "roles": supported_roles(),
+        "skills": sorted((s["name"] for s in load_taxonomy()["skills"]), key=str.casefold),
+        "categories": IT_CATEGORIES,
+        "llm": llm.is_configured(),
+    }
+
+
+@app.post("/api/understand")
+def understand(request: UserRequest):
+    """Role and skills found in a sentence. The student confirms them in the form."""
+    found = llm.understand_request(request.text)
+    return {"role": found["target_role"] if found["target_role"] in ROLES else None, "skills": found["skills"]}
+
+
+def _store(result):
+    key = uuid.uuid4().hex
+    with _lock:
+        _analyses[key] = result
+        while len(_analyses) > MAX_ANALYSES:
+            _analyses.popitem(last=False)
+    return key
+
+
+@app.post("/api/analyses")
+def analyze(profile: Profile):
+    """Run the agents for a profile."""
+    if profile.role not in ROLES:
+        raise HTTPException(422, "Choose one of the supported roles.")
+    result = run_analysis(profile.skills, target_role=profile.role, hours_per_week=profile.hours_per_week)
+    if "skill_gap" not in result:
+        raise HTTPException(404, result["final_response"])
+
+    return {
+        "id": _store(result),
+        "role": result["target_role"],
+        "hours_per_week": profile.hours_per_week,
+        "source": tools.DATA_SOURCES[result["data_source"]],
+        "scope": result["scope"],
+        "total_offers": result["market_analysis"]["total_jobs"],
+        "demand": result["market_analysis"]["skill_demand"],
+        "matched": result["skill_gap"]["matched_skills"],
+        "missing": result["skill_gap"]["missing_skills"],
+        "unknown": [skill for skill in profile.skills if normalize_skill(skill) is None],
+        "explanation": result["explanation"],
+        "explanation_source": result["explanation_source"],
+        "roadmap": result["roadmap"],
+        "report": result["final_response"],
+        "trace": [{key: entry[key] for key in ("agent", "tool", "status", "ms")} for entry in result["trace"]],
+        "limits": LIMITS,
+    }
+
+
+@app.post("/api/analyses/{key}/plan")
+def plan(key: str, choice: PlanChoice):
+    """Plan limited to the skills kept by the student, as a proposal or approved."""
+    with _lock:
+        result = _analyses.get(key)
+    if result is None:
+        raise HTTPException(404, "This analysis is no longer available. Build your route again.")
+    updated = plan_for(result, choice.kept, approved=choice.approved)
+    return {"roadmap": updated["roadmap"], "report": updated["final_response"], "approved": choice.approved}
+
+
+@lru_cache(maxsize=1)
+def _classified_offers():
+    jobs = tools.get_job_data()
+    return jobs, [item["category"] for item in tools.classify_jobs(jobs)]
+
+
+@lru_cache(maxsize=16)
+def _market(category):
+    jobs, categories = _classified_offers()
+    kept = [category] if category else IT_CATEGORIES
+    selected = [job for job, name in zip(jobs, categories) if name in kept]
+    demand = []
+    if selected:
+        demand = tools.analyze_market(tools.extract_job_skills(selected), total_jobs=len(selected))["skill_demand"]
+    return {
+        "source": tools.DATA_SOURCES[tools.get_data_source(jobs)],
+        "total_offers": len(jobs),
+        "categories": [{"name": name, "offers": count} for name, count in Counter(categories).most_common()],
+        "selected_offers": len(selected),
+        "demand": demand,
+    }
+
+
+@app.get("/api/market")
+def market(category: str = ""):
+    """Aggregated indicators only. Kept in memory until the server restarts."""
+    if category and category not in IT_CATEGORIES:
+        raise HTTPException(422, "Unknown category.")
+    return _market(category)
+
+
+@app.api_route("/api/{path:path}", methods=["GET", "POST"], include_in_schema=False)
+def unknown_route(path: str):
+    raise HTTPException(404, "Unknown address.")
+
+
+if STATIC.is_dir():
+    app.mount("/", StaticFiles(directory=STATIC, html=True), name="web")

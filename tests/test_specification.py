@@ -31,6 +31,10 @@ def test_request_without_llm():
     assert found == {"target_role": "Data Analyst", "skills": ["Python", "Excel"], "source": "rules"}
 
 
+def test_target_role_is_not_a_declared_skill():
+    assert llm.understand_request("I know Linux, I want to do DevOps")["skills"] == ["Linux"]
+
+
 def test_llm_cannot_add_a_skill_the_student_did_not_write(fake_llm):
     fake_llm('```json\n{"target_role": "Data Analyst", "skills": ["Python", "NumPy"]}\n```')
     found = llm.understand_request("I know Python, not SQL. Goal: data analyst")

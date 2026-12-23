@@ -155,8 +155,8 @@ def assemble_response_node(state: SkillMapState) -> dict:
     return {**result, "final_response": build_report({**state, **result}, state["roadmap"], approved=False)}
 
 
-def approve_plan(result: SkillMapState, kept_skills: list) -> dict:
-    """Plan validated by the student, limited to the skills they kept."""
+def plan_for(result: SkillMapState, kept_skills: list, approved: bool) -> dict:
+    """Plan limited to the skills kept by the student."""
 
     skills = [s for s in result["skill_gap"]["missing_skills"] if s in kept_skills]
     roadmap = build_roadmap(
@@ -165,7 +165,12 @@ def approve_plan(result: SkillMapState, kept_skills: list) -> dict:
         result["market_analysis"]["skill_demand"],
         result.get("hours_per_week") or DEFAULT_HOURS_PER_WEEK
     )
-    return {"roadmap": roadmap, "final_response": build_report(result, roadmap, approved=True)}
+    return {"roadmap": roadmap, "final_response": build_report(result, roadmap, approved=approved)}
+
+
+def approve_plan(result: SkillMapState, kept_skills: list) -> dict:
+    """Plan validated by the student."""
+    return plan_for(result, kept_skills, approved=True)
 
 
 def route_after_analyze_request(state: SkillMapState) -> str:
