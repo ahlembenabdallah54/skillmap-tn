@@ -45,7 +45,7 @@ export default function Faculty({ network, options }) {
 
   return (
     <main className="page plain faculty" tabIndex={-1} style={{ "--line": colourOf(field) }}>
-      <h1>Skills for internships</h1>
+      <h1>My Courses</h1>
       <p className="lead">What companies ask for in {market.selected_offers} IT offers, most of them final-year internships.
         Compare it with your courses to see what to add.</p>
 

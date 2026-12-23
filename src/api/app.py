@@ -25,6 +25,7 @@ from src.agents.nodes import LIMITS, plan_for
 from src.agents.roles import ROLES, select_offers, supported_roles
 from src.api import accounts
 from src.api.account_routes import User, router as account_router
+from src.api.overview import PERIODS, overview
 from src.machine_learning.classifier import ModelNotFoundError
 from src.machine_learning.config import IT_CATEGORIES
 from src.nlp.skill_normalizer import load_taxonomy, normalize_skill
@@ -223,6 +224,14 @@ def _network():
 def network():
     """Skill map: one line per job field, and the roles they lead to."""
     return _network()
+
+
+@app.get("/api/overview")
+def market_overview(period: str = "all"):
+    """Offers, skills and companies over a period."""
+    if period not in PERIODS:
+        raise HTTPException(422, "Unknown period.")
+    return overview(period)
 
 
 @app.api_route("/api/{path:path}", methods=["GET", "POST"], include_in_schema=False)

@@ -15,9 +15,12 @@ import Scanner from "./pages/Scanner.jsx";
 
 const PAGES = ["home", "radar", "scanner", "map", "journey", "account", "faculty", "admin"];
 const OLD_ADDRESSES = { route: "scanner", market: "radar", space: "journey" };
-const pageFromAddress = () => {
-  const name = window.location.hash.slice(1);
-  return PAGES.includes(name) ? name : OLD_ADDRESSES[name] ?? "home";
+/** "#radar/Data Scientist" opens the radar on this profession. */
+const readAddress = () => {
+  const [name, ...rest] = window.location.hash.slice(1).split("/");
+  let detail = "";
+  try { detail = decodeURIComponent(rest.join("/")); } catch { /* damaged address */ }
+  return { name: PAGES.includes(name) ? name : OLD_ADDRESSES[name] ?? "home", detail };
 };
 
 /** Page this visitor may open. The server checks the rights again for each request. */
@@ -28,9 +31,28 @@ function allowed(page, user) {
   return page;
 }
 
+/** Notifications: only facts of this account, nothing is sent by the server. */
+function noticesOf(user, proposal, routes, courses) {
+  if (user?.must_change) return [{ text: "Choose your own password.", href: "#account" }];
+  if (user?.role === "student") {
+    const next = routes[0]?.roadmap.find((step) => !routes[0].learned.includes(step.skill));
+    return [
+      proposal && { text: `Your route to ${proposal.analysis.role} is waiting for your approval.`, href: "#map" },
+      next && { text: `Next station on your route to ${routes[0].role}: ${next.skill}.`, href: "#map" },
+      !proposal && !routes.length && { text: "Scan your skills to get your first route.", href: "#scanner" },
+    ].filter(Boolean);
+  }
+  if (user?.role === "faculty" && courses) {
+    const missing = courses.demand.filter((row) => !courses.taught.includes(row.skill));
+    if (!courses.taught.length) return [{ text: "Tick the skills that your courses teach to see your curriculum match.", href: "#faculty" }];
+    if (missing.length) return [{ text: `${missing.length} of the ${courses.demand.length} most requested skills are not in your courses. First one: ${missing[0].skill}.`, href: "#faculty" }];
+  }
+  return [];
+}
+
 export default function App() {
   const [theme, toggleTheme] = useTheme();
-  const [asked, setAsked] = useState(pageFromAddress);
+  const [asked, setAsked] = useState(readAddress);
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   const [options, setOptions] = useState(null);
@@ -43,6 +65,7 @@ export default function App() {
   const [routes, setRoutes] = useState([]);             // routes saved in the account
   const [shown, setShown] = useState(null);             // on the map: "proposal" or the id of a saved route
   const [cheer, setCheer] = useState(null);
+  const [courses, setCourses] = useState(null);         // faculty: { taught, demand }
 
   useEffect(() => {
     const report = (e) => setError(e.message);
@@ -50,7 +73,7 @@ export default function App() {
     api.getOptions().then(setOptions).catch(report);
     api.getNetwork().then(setNetwork).catch(report);
     const follow = () => {
-      setAsked(pageFromAddress());
+      setAsked(readAddress());
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", follow);
@@ -124,15 +147,23 @@ export default function App() {
     window.location.reload();
   }
 
-  const page = allowed(asked, user);
+  // Faculty: the courses are read again when the overview opens, they may have changed
+  const page = allowed(asked.name, user);
+  const teacher = user?.role === "faculty" && !user.must_change ? user.username : null;
+  useEffect(() => {
+    if (!teacher || page !== "home") return;
+    Promise.all([api.getFaculty(), api.getMarket("")])
+      .then(([{ taught }, { demand }]) => setCourses({ taught, demand })).catch((e) => setError(e.message));
+  }, [teacher, page]);
+
   const proposal = analysis && plan ? { analysis, plan } : null;
-  const world = { theme, user, options, network, profile, setProfile, proposal, routes, shown, setShown,
+  const world = { courses, theme, user, options, network, profile, setProfile, proposal, routes, shown, setShown,
     scan, changePlan, save, toggleLearned, removeRoute };
 
   return (
     <>
       <a className="skip" href="#content" onClick={(e) => { e.preventDefault(); document.querySelector("main")?.focus(); }}>Skip to the content</a>
-      <Header page={page} user={user} ready={ready} theme={theme} onTheme={toggleTheme} onLeave={leave} />
+      <Header page={page} user={user} ready={ready} theme={theme} onTheme={toggleTheme} onLeave={leave} notices={noticesOf(user, proposal, routes, courses)} />
       {error && (
         <div className="page">
           <Kimo pose="concerned" size={9}><p role="alert">{error}</p></Kimo>
@@ -141,7 +172,7 @@ export default function App() {
       {options && ready ? (
         <>
           {page === "home" && <Home {...world} />}
-          {page === "radar" && <Radar {...world} />}
+          {page === "radar" && <Radar key={asked.detail} focus={asked.detail} {...world} />}
           {/* The form keeps what the student typed when they look at another page */}
           <div hidden={page !== "scanner"}><Scanner {...world} /></div>
           {page === "map" && <MapPage {...world} />}

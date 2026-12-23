@@ -51,7 +51,11 @@ to update `src/api/static`, then commit both folders.
 | File | Role |
 |---|---|
 | `src/App.jsx` | Shared state, navigation, calls that change a plan |
-| `src/pages/Home.jsx` | Home Base: next step, the three agents, the galaxy of destinations |
+| `src/pages/Home.jsx` | Overview: the 3D city, the market overview, the next step, the destinations |
+| `src/components/City.jsx` | The city in the page: building of each profession, card, messages of KIMO |
+| `src/scene/` | The 3D drawing: `city.js` (city, train, light), `kimo3d.js` (KIMO), `glow.js` (soft light), `kit.js` (shapes) |
+| `src/components/MarketOverview.jsx` | The four figures, with a period |
+| `src/components/Header.jsx`, `src/components/Dropdown.jsx` | Navigation, notifications, account menu |
 | `src/pages/Radar.jsx` | Career Radar: most requested skills, comparison of two roles, links between fields |
 | `src/pages/Scanner.jsx` | Skill Scanner: profile form and diagnosis |
 | `src/pages/MapPage.jsx` | Skillverse Map: the route, approval, station details |
@@ -75,6 +79,19 @@ to update `src/api/static`, then commit both folders.
 
 `pose`: welcome, thinking, analyzing, guiding, celebrating, curious, concerned or loading. `size` is his height in rem.
 `bubble` is the side of the text: right, left or top.
+
+### The 3D city
+
+- It is drawn live with [three.js](https://threejs.org), in a separate file that loads after the page.
+- `ADDRESS` in `City.jsx` gives the building of each profession. Offers and skills come from `/api/network`.
+- It stops when it is off the screen, and draws less detail by itself on a slow computer.
+- Without 3D on the computer, the page shows the image of the city. With "reduce motion", nothing moves.
+- KIMO has no chat behind him. `City` accepts `onAsk` for a future assistant.
+
+### The market overview
+
+`/api/overview?period=all|7|30|90|365` counts the offers (`src/api/overview.py`). Only the offers that have a
+publication date can be placed in a period. Company names are read in the text of the offers.
 
 ### Theme
 

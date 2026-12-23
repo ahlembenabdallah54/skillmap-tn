@@ -7,8 +7,8 @@ import Kimo from "../components/Kimo.jsx";
 import SkillNetwork from "../components/SkillNetwork.jsx";
 
 /** Job Intelligence: what the offers ask for, by field or by profession. */
-export default function Radar({ network, options, profile }) {
-  const [view, setView] = useState("");              // "", "field:<name>" or "role:<name>"
+export default function Radar({ network, options, profile, focus }) {
+  const [view, setView] = useState(focus ? `role:${focus}` : "");              // "", "field:<name>" or "role:<name>"
   const [compared, setCompared] = useState("");
   const [market, setMarket] = useState(null);        // all the IT offers together
   const [selected, setSelected] = useState(null);

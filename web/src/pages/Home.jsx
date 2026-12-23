@@ -1,12 +1,13 @@
 import { plural, progressOf, withArticle } from "../journey.js";
-import { cityOf, colourOf, FIELD_ORDER, islandOf, planetOf } from "../world.js";
+import { colourOf, FIELD_ORDER, islandOf, planetOf } from "../world.js";
+import City from "../components/City.jsx";
 import Icon from "../components/Icon.jsx";
-import Kimo from "../components/Kimo.jsx";
+import MarketOverview from "../components/MarketOverview.jsx";
 
 const go = (page) => { window.location.hash = page; };
 const day = (date) => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 
-export default function Home({ theme, user, options, network, profile, setProfile, proposal, routes, setShown }) {
+export default function Home({ courses, theme, user, options, network, profile, setProfile, proposal, routes, setShown }) {
   const teacher = user?.role === "faculty";
   const route = routes[0];
   const role = route?.role ?? proposal?.analysis.role ?? profile.role;
@@ -34,27 +35,52 @@ export default function Home({ theme, user, options, network, profile, setProfil
     }),
   ].filter(Boolean);
 
+  const known = [...new Set([...profile.skills, ...routes.flatMap((item) => item.learned)])];
+  const demand = network?.roles.find((item) => item.name === role)?.demand ?? [];
+  const share = (skills, rows) => rows.filter((row) => skills.includes(row.skill)).length;
+  let match;
+  if (teacher) {
+    const covered = courses && share(courses.taught, courses.demand);
+    match = !courses ? { title: "Curriculum match", text: "Reading your courses…" }
+      : courses.taught.length ? { title: "Curriculum match", share: covered / courses.demand.length, text: `You teach ${covered} of the ${courses.demand.length} most requested skills.` }
+        : { title: "Curriculum match", text: "Tick the skills you teach to see it.", href: "#faculty", action: "Open My Courses" };
+  } else {
+    match = known.length && demand.length ? { title: "Skill match", share: share(known, demand) / demand.length, text: `You have ${share(known, demand)} of the ${demand.length} main skills of ${withArticle(role)}.` }
+      : { title: "Skill match", text: "Tell us what you know to see it.", href: "#scanner", action: "Scan my skills" };
+  }
+
+  const messages = [
+    network && `I've analyzed ${network.total_offers} job offers for you!`,
+    teacher ? "Let's discover which skills your students need."
+      : next ? `Your next station is ${next.skill}. Shall we go?` : "Choose a building: each one is a profession.",
+    network?.hub && `${network.hub} is a main skill of ${network.hub_fields === network.fields.length ? "every IT field" : `${network.hub_fields} IT fields`}.`,
+  ].filter(Boolean);
+  const action = teacher ? { label: "Analyze my courses", href: "#faculty" }
+    : roadmap ? { label: "Continue my journey", run: carryOn } : { label: "Scan my skills", href: "#scanner" };
+
   return (
-    <main tabIndex={-1}>
-      <section className="hero sky">
+    <main tabIndex={-1} className="home">
+      <section className="hero">
         <div className="hero-text">
-          <h1>Hey, {user?.username ?? "Explorer"}! {teacher ? "See what companies ask of your students." : next && route
-            ? `${next.skill} is your next discovery.`
-            : progress && !next ? `You made it to ${role}.` : `Ready to discover what it takes to become ${withArticle(role)}?`}</h1>
-          <p>{teacher ? "Compare the skills in the internship offers with your courses." : route ? `${plural(progress.weeksLeft, "week")} of study left on your route to ${role}.`
-            : "Discover your potential. Explore your career. Build your future."}</p>
+          <p className="hello"><Icon name="star" />{user ? `Welcome back, ${user.username}` : "Welcome to SkillMap TN"}</p>
+          <h1><span>Bridge the gap </span><span>between <em>education</em> </span><span>and <em>industry.</em></span></h1>
+          <p className="promise">{teacher ? "Compare your courses with the skills employers want in Tunisia."
+            : next && route ? `${next.skill} is your next step to ${role}. ${plural(progress.weeksLeft, "week")} of study left.`
+              : "Compare what you know with the skills employers want in Tunisia."}</p>
           <div className="buttons">
-            {teacher ? <a className="button" href="#faculty">Compare with my courses</a>
-              : <button type="button" className="button" onClick={carryOn}>{roadmap ? "Continue My Journey" : "Start My Journey"}</button>}
-            <a className="button second" href="#radar">{teacher ? "Open the Career Radar" : "Explore Career Paths"}</a>
+            {action.href ? <a className="button" href={action.href}>{action.label}<Icon name="go" /></a>
+              : <button type="button" className="button" onClick={action.run}>{action.label}<Icon name="go" /></button>}
+            <a className="button second" href="#radar"><Icon name="radar" />Career Radar</a>
           </div>
         </div>
-        <img className="hero-city" src={cityOf(theme)} alt="" width="1700" height="1056" />
-        <Kimo pose="welcome" size={15} bubble="top">
-          {roadmap ? (next ? <>Next station: <strong>{next.skill}</strong></> : "Every station is open. Well done!")
-            : network ? <>I read <strong>{network.total_offers} job offers</strong> for you.</> : "Welcome to the Skillverse."}
-        </Kimo>
+        <City theme={theme} roles={network?.roles ?? []} messages={messages.length ? messages : ["Welcome to the Skillverse."]}
+          school={teacher ? { title: "My Courses", text: "Compare them with the offers", href: "#faculty" }
+            : { title: "Skill Scanner", text: "Compare your skills with the offers", href: "#scanner" }} />
       </section>
+
+      <div className="page">
+        <MarketOverview match={match} />
+      </div>
 
       <div className="page">
         {!teacher && <section className={progress ? "mission" : "mission empty"} style={{ "--line": colourOf(field) }}>

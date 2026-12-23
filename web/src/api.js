@@ -25,6 +25,8 @@ export const updatePlan = (id, kept, approved) => call(`/analyses/${id}/plan`, {
 export const getNetwork = () => call("/network");
 export const getMarket = (category) => call(`/market?category=${encodeURIComponent(category)}`);
 
+export const getMarketOverview = (period) => call(`/overview?period=${period}`);
+
 export const saveRoute = (id, kept) => call(`/analyses/${id}/save`, { kept, approved: true });
 
 export const getMe = () => call("/me");

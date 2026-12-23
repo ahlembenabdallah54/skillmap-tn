@@ -1,9 +1,12 @@
 """Web API: contract with the front end and error cases (mock tools, no network)."""
+from datetime import date
+
 import pytest
 from fastapi.testclient import TestClient
 
 from src.agents import tools
 from src.api import app as api
+from src.api import overview
 from src.machine_learning.classifier import ModelNotFoundError
 
 client = TestClient(api.app)
@@ -88,3 +91,35 @@ def test_missing_model_or_data_is_explained(monkeypatch, error):
     monkeypatch.setattr(tools, "get_job_data", fail)
     response = _analyze()
     assert response.status_code == 503 and response.json()["detail"]
+
+
+# ------------------------------------------------------------------ figures of the home page
+OFFERS = [{"date": date(2026, 12, 20), "company": "a", "skills": {"SQL", "Python"}},
+          {"date": date(2026, 11, 1), "company": "b", "skills": {"SQL"}},
+          {"date": None, "company": None, "skills": {"Docker"}}]
+
+
+def test_overview_counts_only_dated_offers_in_a_period(monkeypatch):
+    monkeypatch.setattr(overview, "_offers", lambda: OFFERS)
+    today = date(2026, 12, 23)
+    everything = overview.overview("all", today)
+    assert [everything[key] for key in ("offers", "skills", "companies", "with_date", "without_company")] == [3, 3, 2, 2, 1]
+    assert [point["offers"] for point in everything["series"]] == [1, 2]            # running total
+    week = overview.overview("7", today)
+    assert [week[key] for key in ("offers", "skills", "companies", "total")] == [1, 2, 1, 3]
+    assert overview.overview("7", date(2027, 6, 1))["series"] == []
+
+
+def test_overview_address():
+    overview._offers.cache_clear()
+    answer = client.get("/api/overview").json()
+    assert answer["offers"] == answer["total"] > 0 and answer["skills"] > 0
+    assert client.get("/api/overview?period=12").status_code == 422
+    overview._offers.cache_clear()
+
+
+@pytest.mark.parametrize("text, name", [
+    ("Le sujet : Le Groupe 3S propose un PFE.", "3s"), ("Le sujet : TELNET Holding, à Tunis, propose", "telnet holding"),
+    ("Le sujet : Au sein de son équipe Réseaux, la société propose", None), ("Un stage à Tunis.", None)])
+def test_company_name_is_read_or_left_out(text, name):
+    assert overview.company_of(text) == name
