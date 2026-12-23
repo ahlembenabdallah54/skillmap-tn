@@ -114,3 +114,46 @@ def test_extraction_works_when_spacy_cannot_load(monkeypatch):
     monkeypatch.setattr(skill_extractor, "_SpacyEngine", blocked)
     engine = skill_extractor._engine.__wrapped__()
     assert type(engine) is skill_extractor._Engine and engine.find("Python et SQL")
+
+
+# ------------------------------------------------------------------ errors seen with a real LLM
+FACTS = {
+    "target_role": "Data Analyst", "analyzed_offers": 37, "skills_already_known": ["Python"],
+    "most_requested_skills_overall": [{"skill": "Python", "offers": 25, "percent": 68}],
+    "skills_to_learn": [{"skill": "Power BI", "offers": 19, "percent": 51}, {"skill": "SQL", "offers": 12, "percent": 32}],
+    "roadmap_order": ["Power BI", "SQL"], "roadmap_weeks": 39,
+}
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("The most in-demand skill among those offers is Power BI, appearing in 19 offers (51%).", False),
+    ("Following this plan will help you match the requirements of the majority of the offers.", False),
+    ("The most requested skill you are missing is SQL.", False),
+    ("The most requested skill is Python, which you already have.", True),
+    ("The most requested skill you are missing is Power BI, in 19 of the 37 offers.", True),
+    ("37 offers were analyzed for Data Analyst. The most requested skill overall is Python (25 offers), and you "
+     "already have it. The most requested skill you don't have yet is Power BI (19 offers). The plan starts with "
+     "Power BI and SQL, over 39 weeks. It is a proposal that you can change.", True),
+])
+def test_explanation_check(text, expected):
+    assert llm.is_grounded(text, FACTS) is expected
+
+
+def test_rejected_explanation_is_retried_once(monkeypatch, fake_llm):
+    answers = iter(["SQL is requested in 95% of offers.", "This plan is a proposal."])
+    monkeypatch.setattr(llm, "chat", lambda system, user: next(answers))
+    assert run_analysis(["Python"], target_role="Data Analyst")["explanation_source"] == "llm"
+
+
+@pytest.mark.parametrize("space", [" ", "\u00a0", "\u202f"])
+def test_correct_text_with_typographic_characters_is_accepted(space):
+    """Real LLM answer that was rejected by mistake because of its curly apostrophe."""
+    facts = {**FACTS, "roadmap_order": ["Power BI", "SQL", "Business Intelligence"]}
+    text = (
+        "We looked at 37 offers for the Data Analyst role, and the top requested skill was Python (25 offers); "
+        "you already know it.\nThe most requested skill you don\u2019t have yet is Power BI, which appears in 19 offers.\n"
+        "Your roadmap starts with Power BI, SQL, and Business Intelligence, and it spans 39 weeks.\n"
+        "This plan is just a proposal, and you can adjust it as you wish.").replace("Power BI", f"Power{space}BI")
+    assert llm.is_grounded(text, facts)
+    assert not llm.is_grounded(text.replace("25 offers", "26 offers"), facts)
+    assert not llm.is_grounded(text.replace("skill was Python (25 offers)", "skill was SQL (12 offers)"), facts)

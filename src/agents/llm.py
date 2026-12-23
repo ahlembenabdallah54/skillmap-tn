@@ -91,13 +91,17 @@ def understand_request(text):
 # ------------------------------------------------------------------ word the explanation
 def _facts(role, market, gap, roadmap):
     demand = {row["skill"]: row for row in market["skill_demand"]}
+
+    def figures(skill):
+        return {"skill": skill, "offers": demand[skill]["offers"], "percent": round(demand[skill]["share"] * 100)}
+
     return {
         "target_role": role,
         "analyzed_offers": market["total_jobs"],
+        # Several skills can share the first place
+        "most_requested_skills_overall": [figures(r["skill"]) for r in market["skill_demand"] if r["rank"] == 1],
         "skills_already_known": gap["matched_skills"],
-        "skills_to_learn": [
-            {"skill": s, "offers": demand[s]["offers"], "percent": round(demand[s]["share"] * 100)}
-            for s in gap["missing_skills"]],
+        "skills_to_learn": [figures(s) for s in gap["missing_skills"]],
         "roadmap_order": [step["skill"] for step in roadmap],
         "roadmap_weeks": roadmap[-1]["end_week"] if roadmap else 0,
     }
@@ -107,8 +111,34 @@ def _number(text):
     return float(text.replace(",", "."))
 
 
+# "the most requested skill", "the top skill"...
+_SUPERLATIVE = re.compile(r"\b(most|highest|top|strongest|greatest)\b", re.IGNORECASE)
+# ... which may also describe the skills the student does not have yet
+_ABOUT_GAP = re.compile(r"\b(missing|gaps?|learn|lack|not have|not know|new)\b|n't", re.IGNORECASE)
+# Effects of the plan are never measured
+_PROMISE = re.compile(r"\bmajority\b|\bmost of the\b|\b(will|would|can) (help|allow|enable|make|ensure|let|increase|improve)\b",
+                      re.IGNORECASE)
+
+
 def is_grounded(text, facts):
-    """True when every number and every skill of `text` is in the facts."""
+    """
+    True when every number and every skill of `text` is in the facts, when the "most
+    requested" skill is the right one and when no effect of the plan is promised.
+    This limits the errors of the LLM; it cannot exclude all of them.
+    """
+    text = re.sub(r"[\u00a0\u202f]", " ", text.replace("\u2019", "'"))   # typographic characters
+    if _PROMISE.search(text):
+        return False
+    leaders = {row["skill"] for row in facts["most_requested_skills_overall"]}
+    first_gap = {row["skill"] for row in facts["skills_to_learn"]
+                 if row["offers"] == facts["skills_to_learn"][0]["offers"]}
+    for sentence in re.split(r"(?<=[.!?;])\s+", text):
+        if _SUPERLATIVE.search(sentence):
+            expected = first_gap if _ABOUT_GAP.search(sentence) else leaders
+            mentioned = set(_mentioned_skills(sentence))
+            if mentioned and not mentioned & expected:
+                return False
+
     source = json.dumps(facts, ensure_ascii=False)
     numbers = r"\d+(?:[.,]\d+)?"
     if not {_number(n) for n in re.findall(numbers, text)} <= {_number(n) for n in re.findall(numbers, source)}:
@@ -130,19 +160,29 @@ def _rules_explanation(facts):
     return text
 
 
+_EXPLAIN = (
+    "You explain a skill diagnosis to a student, in plain text and simple English. Use only the facts given as "
+    "JSON. Never add a number or a skill that is not in them. Write exactly four short sentences:\n"
+    "1. How many offers were analyzed for the role, and the most requested skill overall "
+    "(most_requested_skills_overall), saying whether the student already has it.\n"
+    "2. The most requested skill the student is missing (first of skills_to_learn), with its number of offers.\n"
+    "3. The first two or three skills of roadmap_order and the total number of weeks. Do not list every skill.\n"
+    "4. That the plan is a proposal the student can change.\n"
+    "Do not describe any effect or benefit of the plan, and never promise a job. "
+    "If skills_to_learn is empty, say that no main skill is missing and skip sentences 2 and 3."
+)
+
+
 def explain(role, market, gap, roadmap):
     """(explanation, "llm" | "rules")"""
     facts = _facts(role, market, gap, roadmap)
     if is_configured():
         try:
-            text = chat(
-                "You explain a skill diagnosis to a student in three or four simple sentences. "
-                "Use only the facts given as JSON. Never add a number or a skill that is not in them. "
-                "Say that the plan is a proposal. Never promise a job.",
-                json.dumps(facts, ensure_ascii=False))
-            if is_grounded(text, facts):
-                return text, "llm"
-            logger.warning("LLM explanation rejected: it contains a number or a skill absent from the results.")
+            for _ in range(2):                         # one more try after a rejected text
+                text = chat(_EXPLAIN, json.dumps(facts, ensure_ascii=False))
+                if is_grounded(text, facts):
+                    return text, "llm"
+                logger.warning("LLM explanation rejected, it does not match the results: %s", text)
         except LLMError as error:
             logger.warning("Explanation written with the rules: %s", error)
     return _rules_explanation(facts), "rules"

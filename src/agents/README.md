@@ -107,4 +107,5 @@ An optional LLM reads the request and words the explanation. It never replaces t
 - When fewer than 15 offers match a role, the whole job category is analyzed and the user is told.
 - Hours, prerequisites and projects are written by the team. They are not measured from the offers.
 - The LLM is optional and does not choose the tools. Its explanation is rejected if it contains a number or a
-  known skill absent from the results; other wording errors are still possible.
+  known skill absent from the results, names the wrong "most requested" skill or promises an effect. After two
+  rejections, the rules write the text. Other wording errors are still possible.
