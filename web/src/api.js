@@ -12,6 +12,8 @@ async function call(path, body, method = body ? "POST" : "GET") {
   }
   if (response.status === 204) return null;
   const data = await response.json().catch(() => ({}));
+  // The session is closed or too old: the application goes back to the public pages
+  if (response.status === 401 && response.headers.get("X-Session") === "none") window.dispatchEvent(new Event("skillmap-session-ended"));
   if (!response.ok) {
     throw new Error(typeof data.detail === "string" ? data.detail : "The server refused this request. Check what you typed.");
   }
@@ -31,7 +33,7 @@ export const saveRoute = (id, kept) => call(`/analyses/${id}/save`, { kept, appr
 
 export const getMe = () => call("/me");
 export const createAccount = (username, password) => call("/account", { username, password });
-export const logIn = (username, password) => call("/session", { username, password });
+export const logIn = (username, password, remember) => call("/session", { username, password, remember });
 export const logOut = () => call("/session", undefined, "DELETE");
 export const changePassword = (current, next) => call("/me/password", { current, new: next }, "PUT");
 export const deleteAccount = (password) => call("/me/delete", { password });

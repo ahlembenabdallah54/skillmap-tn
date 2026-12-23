@@ -24,7 +24,7 @@ from src.agents.graph import run_analysis
 from src.agents.nodes import LIMITS, plan_for
 from src.agents.roles import ROLES, select_offers, supported_roles
 from src.api import accounts
-from src.api.account_routes import User, router as account_router
+from src.api.account_routes import Scanning, Student, router as account_router
 from src.api.overview import PERIODS, overview
 from src.machine_learning.classifier import ModelNotFoundError
 from src.machine_learning.config import IT_CATEGORIES
@@ -38,6 +38,16 @@ app = FastAPI(title="SKILLMAP TN")
 # Refuse requests that reach the server under another name
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 app.include_router(account_router)
+
+
+@app.middleware("http")
+async def keep_answers_private(request: Request, call_next):
+    """The browser must not show a private answer again after the logout."""
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 # Last analyses, in memory only. A route is written to disk only when a signed-in student approves it
 _analyses: OrderedDict = OrderedDict()
@@ -88,23 +98,32 @@ def options():
 
 
 @app.post("/api/understand")
-def understand(request: UserRequest):
-    """Role and skills found in a sentence. The student confirms them in the form."""
+def understand(request: UserRequest, user: Scanning):
+    """Role and skills found in a sentence. The student confirms them in the form. May call the LLM."""
     found = llm.understand_request(request.text)
     return {"role": found["target_role"] if found["target_role"] in ROLES else None, "skills": found["skills"]}
 
 
-def _store(result):
+def _store(result, owner):
     key = uuid.uuid4().hex
     with _lock:
-        _analyses[key] = result
+        _analyses[key] = (owner, result)
         while len(_analyses) > MAX_ANALYSES:
             _analyses.popitem(last=False)
     return key
 
 
+def _analysis_of(key, user):
+    """Analysis of this user. The one of somebody else is answered as if it did not exist."""
+    with _lock:
+        owner, result = _analyses.get(key, (None, None))
+    if result is None or owner != user["id"]:
+        raise HTTPException(404, "This analysis is no longer available. Build your route again.")
+    return result
+
+
 @app.post("/api/analyses")
-def analyze(profile: Profile):
+def analyze(profile: Profile, user: Scanning):
     """Run the agents for a profile."""
     if profile.role not in ROLES:
         raise HTTPException(422, "Choose one of the supported roles.")
@@ -113,7 +132,7 @@ def analyze(profile: Profile):
         raise HTTPException(404, result["final_response"])
 
     return {
-        "id": _store(result),
+        "id": _store(result, user["id"]),
         "role": result["target_role"],
         "hours_per_week": profile.hours_per_week,
         "source": tools.DATA_SOURCES[result["data_source"]],
@@ -133,23 +152,17 @@ def analyze(profile: Profile):
 
 
 @app.post("/api/analyses/{key}/plan")
-def plan(key: str, choice: PlanChoice):
+def plan(key: str, choice: PlanChoice, user: Scanning):
     """Plan limited to the skills kept by the student, as a proposal or approved."""
-    with _lock:
-        result = _analyses.get(key)
-    if result is None:
-        raise HTTPException(404, "This analysis is no longer available. Build your route again.")
+    result = _analysis_of(key, user)
     updated = plan_for(result, choice.kept, approved=choice.approved)
     return {"roadmap": updated["roadmap"], "report": updated["final_response"], "approved": choice.approved}
 
 
 @app.post("/api/analyses/{key}/save", status_code=201)
-def save(key: str, choice: PlanChoice, user: User):
+def save(key: str, choice: PlanChoice, user: Student):
     """Keep an approved route in the space of the student."""
-    with _lock:
-        result = _analyses.get(key)
-    if result is None:
-        raise HTTPException(404, "This analysis is no longer available. Build your route again.")
+    result = _analysis_of(key, user)
     roadmap = plan_for(result, choice.kept, approved=True)["roadmap"]
     if not choice.approved or not roadmap:
         raise HTTPException(422, "Approve a route with at least one skill before saving it.")

@@ -120,11 +120,72 @@ def test_save_a_route_and_follow_progress():
 
 
 def test_only_an_approved_route_of_a_signed_in_student_is_saved():
-    assert _save_route(_client()).status_code == 401
     client = _client("sami")
     analysis = client.post("/api/analyses", json={"role": "Data Analyst"}).json()["id"]
+    assert _client().post(f"/api/analyses/{analysis}/save", json={"kept": ["SQL"], "approved": True}).status_code == 401
     for choice in ({"kept": ["SQL"]}, {"kept": [], "approved": True}):
         assert client.post(f"/api/analyses/{analysis}/save", json=choice).status_code == 422
+
+
+PROFILE = {"role": "Data Analyst", "skills": ["Python"]}
+AGENT_CALLS = [("/api/understand", {"text": "I know Python"}), ("/api/analyses", PROFILE),
+               ("/api/analyses/abc/plan", {"kept": []}), ("/api/analyses/abc/save", {"kept": ["SQL"], "approved": True})]
+
+
+@pytest.mark.parametrize("url, body", AGENT_CALLS)
+def test_agents_never_run_for_a_visitor_or_a_faculty_member(monkeypatch, url, body):
+    faculty = _faculty(_admin())
+    def forbidden(*args, **kwargs):
+        raise AssertionError("the agents were called")
+    monkeypatch.setattr("src.api.app.run_analysis", forbidden)
+    monkeypatch.setattr("src.api.app.llm.understand_request", forbidden)
+    answer = _client().post(url, json=body)
+    assert answer.status_code == 401 and answer.headers["x-session"] == "none"
+    assert faculty.post(url, json=body).status_code == 403
+
+
+@pytest.mark.parametrize("url", ["options", "network", "market", "overview"])
+def test_public_pages_stay_open(url):
+    assert _client().get(f"/api/{url}").status_code == 200
+
+
+def test_administrator_can_scan_but_has_no_saved_route():
+    admin = _admin()
+    analysis = admin.post("/api/analyses", json=PROFILE)
+    assert analysis.status_code == 200 and admin.get("/api/me/routes").status_code == 403
+
+
+def test_an_analysis_belongs_to_the_student_who_asked():
+    owner, other = _client("sami"), _client("lina")
+    url = f"/api/analyses/{owner.post('/api/analyses', json=PROFILE).json()['id']}"
+    choice = {"kept": ["SQL"], "approved": True}
+    assert [other.post(f"{url}/{action}", json=choice).status_code for action in ("plan", "save")] == [404, 404]
+    assert owner.post(f"{url}/save", json=choice).status_code == 201
+
+
+def test_expired_session_is_refused_with_a_clear_answer():
+    client = _client("sami")
+    with accounts._db() as db:
+        db.execute("UPDATE sessions SET expires = 0")
+    answer = client.post("/api/analyses", json=PROFILE)
+    assert answer.status_code == 401 and answer.headers["x-session"] == "none"
+    wrong = _client().post("/api/session", json={"username": "sami", "password": "not the one"})
+    assert wrong.status_code == 401 and "x-session" not in wrong.headers
+
+
+def test_remember_me_changes_the_length_of_the_session():
+    _client("sami")
+    for remember in (True, False):
+        client = _client()
+        answer = client.post("/api/session", json={"username": "sami", "password": GOOD, "remember": remember})
+        assert ("max-age" in answer.headers["set-cookie"].lower()) == remember
+        assert accounts.is_remembered(client.cookies[account_routes.COOKIE]) == remember
+    changed = client.put("/api/me/password", json={"current": GOOD, "new": "another one 7"})
+    assert "max-age" not in changed.headers["set-cookie"].lower()
+
+
+def test_private_answers_are_not_kept_by_the_browser():
+    assert _client("sami").get("/api/me/routes").headers["cache-control"] == "no-store"
 
 
 def test_number_of_routes_is_limited(monkeypatch):

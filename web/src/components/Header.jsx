@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isPrivate } from "../access.js";
 import Dropdown from "./Dropdown.jsx";
 import Icon from "./Icon.jsx";
 
@@ -38,9 +39,10 @@ export default function Header({ page, user, ready, theme, onTheme, onLeave, not
       <nav aria-label="Main" id="main-menu">
         {pagesOf(user?.role).map(([name, label, icon]) => (
           <a key={name} href={`#${name}`} aria-current={page === name ? "page" : undefined} onClick={() => setOpen(false)}>
-            <Icon name={icon} /><span>{label}</span>
+            <Icon name={icon} /><span>{label}</span>{ready && !user && isPrivate(name) && <><span className="padlock"><Icon name="lock" /></span><span className="hidden-text">, account needed</span></>}
           </a>
         ))}
+        {ready && !user && page !== "login" && <a className="only-small" href="#login" onClick={() => setOpen(false)}><Icon name="user" /><span>Log in</span></a>}
       </nav>
       <div className="tools">
         <button type="button" className="round" onClick={onTheme} title={theme === "dark" ? "Light theme" : "Dark theme"}
@@ -56,11 +58,18 @@ export default function Header({ page, user, ready, theme, onTheme, onLeave, not
             </Dropdown>
             <Dropdown className="who" label={`Account of ${user.username}`}
               button={<><span className="avatar">{user.username[0].toUpperCase()}</span><span className="name">{user.username}</span><Icon name="down" /></>}>
-              <a href="#account"><Icon name="settings" />Account settings</a>
+              <a href="#account"><Icon name="user" />My profile</a>
+              {user.role === "student" && <a href="#journey"><Icon name="journal" />My journey</a>}
+              <hr />
               <button type="button" onClick={onLeave}><Icon name="leave" />Log out</button>
             </Dropdown>
           </>
-        ) : <a className="button small" href="#account">Log in</a>)}
+        ) : (
+          <>
+            {page !== "login" && <a className={`button small${page === "register" ? "" : " second log-in"}`} href="#login">Log in</a>}
+            {page !== "register" && <a className="button small" href="#register">Get started</a>}
+          </>
+        ))}
         <button type="button" className="round burger" aria-expanded={open} aria-controls="main-menu" aria-label="Menu" onClick={() => setOpen(!open)}>
           <Icon name={open ? "close" : "menu"} />
         </button>

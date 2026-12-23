@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, ChartNoAxesColumn, Compass, Flag,
+import { BrainCircuit, Cloud, CodeXml, Database, Eye, EyeOff, Lock, SquareTerminal, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, ChartNoAxesColumn, Compass, Flag,
   GraduationCap, House, Layers, LogOut, Map, Menu, Moon, NotebookText, Radar, ScanLine, Settings, ShieldCheck, Sparkle, Sparkles, Sun, User, X } from "lucide-react";
 
 const ICONS = {
@@ -6,6 +6,7 @@ const ICONS = {
   sun: Sun, moon: Moon, check: Check, close: X, back: ChevronLeft, next: ChevronRight, down: ChevronDown, compass: Compass,
   chart: ChartNoAxesColumn, spark: Sparkles, flag: Flag, bell: Bell, menu: Menu, leave: LogOut, settings: Settings,
   offers: BriefcaseBusiness, layers: Layers, companies: Building2, go: ArrowRight, open: ArrowUpRight, star: Sparkle,
+  lock: Lock, visible: Eye, hidden: EyeOff, code: CodeXml, database: Database, brain: BrainCircuit, cloud: Cloud, terminal: SquareTerminal,
 };
 
 export default function Icon({ name }) {

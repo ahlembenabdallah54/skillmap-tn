@@ -34,7 +34,8 @@
 
 | Utilisateur | Accès |
 |---|---|
-| Étudiant | Compte personnel, routes enregistrées, progression, suppression du compte |
+| Visiteur | Pages publiques seulement (indicateurs, carte des domaines). Aucune analyse sans compte |
+| Étudiant | Compte personnel, analyse de ses compétences, routes enregistrées, progression, suppression du compte |
 | Université | Compte « Faculty » créé par un administrateur : compétences les plus demandées dans les offres de stage comparées aux cours, totaux des étudiants à partir de 3 étudiants par choix |
 | Équipe projet | Administration : comptes, modèle, évaluation, journal des agents. L'import du corpus reste dans Streamlit (Job monitor) |
 

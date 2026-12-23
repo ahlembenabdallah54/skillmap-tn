@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
+import { mayOpen } from "../access.js";
 import { plural, progressOf } from "../journey.js";
 import { colourOf } from "../world.js";
 import Kimo from "../components/Kimo.jsx";
+import Demand from "../components/Demand.jsx";
+import Icon from "../components/Icon.jsx";
 import MetroMap from "../components/MetroMap.jsx";
 import MilestoneList from "../components/MilestoneList.jsx";
+import SkillNetwork from "../components/SkillNetwork.jsx";
 import StationPanel from "../components/StationPanel.jsx";
 
 const small = () => window.matchMedia("(max-width: 1000px)").matches;
@@ -59,9 +63,8 @@ function Expedition({ route, saved, theme, user, options, world }) {
         <div className="control">
           {approved ? (
             <>
-              <p><strong>You approved this route.</strong> {user ? "Save it to follow your progress." : "Create an account to keep it and follow your progress."}</p>
+              <p><strong>You approved this route.</strong> {user?.role === "student" && "Save it to follow your progress."}</p>
               {user?.role === "student" && <button type="button" className="button" disabled={busy} onClick={() => attempt(() => world.save(kept))}>Save in My Journey</button>}
-              {!user && <a className="button" href="#account">Create an account</a>}
               <button type="button" className="quiet" onClick={() => download(world.proposal.plan.report)}>Download my route</button>
               <button type="button" className="quiet" disabled={busy} onClick={() => attempt(() => world.changePlan(kept))}>Change my route</button>
             </>
@@ -107,6 +110,35 @@ function Expedition({ route, saved, theme, user, options, world }) {
   );
 }
 
+/** Public map: the job fields and their main skills. Nothing personal. */
+function PublicMap({ network, user }) {
+  const [field, setField] = useState("");
+  const chosen = network?.fields.find((item) => item.name === field) ?? network?.fields[0];
+  if (!chosen) return <main className="page waiting" tabIndex={-1}><Kimo pose="loading" size={12}><p role="status">Reading the job offers…</p></Kimo></main>;
+  return (
+    <main className="page" tabIndex={-1} style={{ "--line": colourOf(chosen.name) }}>
+      <h1>Skillverse Map</h1>
+      <p className="lead">Each line is a job field, each stop one of its main skills, read in real offers. Choose a line to see what it asks for.</p>
+      <section><div className="scroll"><SkillNetwork network={network} field={chosen.name} known={[]} onPick={setField} /></div></section>
+      <div className="syllabus">
+        <section>
+          <h2>{chosen.name}</h2>
+          <p>{plural(chosen.offers, "offer")} in this field.</p>
+          <Demand rows={chosen.demand} />
+        </section>
+        {!user && (
+          <section className="advice">
+            <h2>Draw your own route</h2>
+            <p>With an account, the agents compare your skills with these offers and draw your personal route, station by station.</p>
+            <a className="button" href="#scanner">Scan my skills<Icon name="go" /></a>
+          </section>
+        )}
+      </div>
+      <p className="small">The offers come from one source, and most of them are final-year internships. They do not represent the whole Tunisian job market.</p>
+    </main>
+  );
+}
+
 export default function MapPage(world) {
   const { user, options, network, theme, proposal, routes, shown, setShown } = world;
   const saved = routes.find((route) => route.id === shown) ?? (proposal ? null : routes[0]);
@@ -114,6 +146,7 @@ export default function MapPage(world) {
 
   useEffect(() => { if (saved && shown !== saved.id) setShown(saved.id); }, [saved, shown, setShown]);
 
+  if (!mayOpen("scanner", user)) return <PublicMap network={network} user={user} />;
   if (!saved && !showProposal) {
     return (
       <main className="page waiting" tabIndex={-1}>

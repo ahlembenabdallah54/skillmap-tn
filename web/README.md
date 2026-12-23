@@ -18,8 +18,8 @@ Open http://localhost:8000. Python serves the built pages from `src/api/static`,
 
 | Who | Can do |
 |---|---|
-| Visitor | Scan skills, read the map, look at the Career Radar |
-| Student | Save routes, mark learned skills, change the password, delete the account |
+| Visitor | See the overview, the Career Radar and the public Skillverse Map |
+| Student | Scan skills, save routes, mark learned skills, change the password, delete the account |
 | Faculty | Compare the requested skills with their courses, see student totals |
 | Administrator | Create faculty accounts, see group totals, help with access, check the model and the agent journal |
 
@@ -29,6 +29,8 @@ Create the first administrator in a terminal (nobody can register as administrat
 python -m src.api.create_admin
 ```
 
+- The agents only work for a student or an administrator: `/api/understand` and `/api/analyses` answer 401 without a session and 403 to another role.
+- "Remember me" keeps the session for 7 days. Without it, it ends with the browser, and after 12 hours at the latest.
 - Accounts are in `data/accounts.db`. Git ignores this file: never share it.
 - Passwords are hashed with scrypt, session keys with SHA-256. Five wrong passwords block a username for five minutes.
 - Nobody can register as faculty: an administrator creates the account in Administration and gives the temporary password.
@@ -53,7 +55,7 @@ to update `src/api/static`, then commit both folders.
 | `src/App.jsx` | Shared state, navigation, calls that change a plan |
 | `src/pages/Home.jsx` | Overview: the 3D city, the market overview, the next step, the destinations |
 | `src/components/City.jsx` | The city in the page: building of each profession, card, messages of KIMO |
-| `src/scene/` | The 3D drawing: `city.js` (city, train, light), `kimo3d.js` (KIMO), `glow.js` (soft light), `kit.js` (shapes) |
+| `src/scene/` | The 3D drawing: `city.js` (city, train, light), `gate.js` (login), `kimo3d.js` (KIMO and his moods), `glow.js` (soft light), `kit.js` (shapes) |
 | `src/components/MarketOverview.jsx` | The four figures, with a period |
 | `src/components/Header.jsx`, `src/components/Dropdown.jsx` | Navigation, notifications, account menu |
 | `src/pages/Radar.jsx` | Career Radar: most requested skills, comparison of two roles, links between fields |
@@ -61,6 +63,9 @@ to update `src/api/static`, then commit both folders.
 | `src/pages/MapPage.jsx` | Skillverse Map: the route, approval, station details |
 | `src/pages/Journey.jsx` | My Journey: saved routes, learned skills, achievements |
 | `src/pages/Faculty.jsx` | Faculty: requested skills compared with the courses |
+| `src/access.js` | Who may open which page, and where to go after the login |
+| `src/pages/Enter.jsx`, `src/components/GateScene.jsx` | Login and registration, with KIMO who reacts to the form |
+| `src/components/Modal.jsx`, `Unlock.jsx`, `LogoutDialog.jsx` | Windows over the page |
 | `src/pages/Account.jsx`, `src/pages/Admin.jsx` | Account settings, administration |
 | `src/components/Kimo.jsx` | KIMO, with 8 poses |
 | `src/components/MetroMap.jsx` | Draws the metro line for any number of stations |
@@ -110,6 +115,6 @@ Achievements only count skills that the student marked as learned. There are no 
 
 - Local use only: the server accepts connections from this computer. Before any online use, it needs https
   (`secure=True` on the cookie) and a review of the accounts.
-- A visitor's analyses stay in memory and disappear when the server stops. Only approved routes of signed-in
-  students are saved.
+- An analysis stays in memory, only its owner can open it, and it disappears when the server stops. Only approved
+  routes are saved.
 - The Career Radar is calculated once. Restart the server after changing the offers.

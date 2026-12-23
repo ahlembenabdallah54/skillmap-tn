@@ -35,6 +35,7 @@ class NewAccount(BaseModel):
 class Credentials(BaseModel):
     username: Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)]
     password: AnyPassword
+    remember: bool = True
 
 
 class PasswordChange(BaseModel):
@@ -69,7 +70,8 @@ def optional_user(session: SessionCookie = None):
 def signed_in(user: Annotated[dict | None, Depends(optional_user)]):
     """Any signed-in user, even one who must still choose a new password."""
     if user is None:
-        raise HTTPException(401, "Log in to continue.")
+        # The header tells the pages that no session is open: a wrong password is also a 401
+        raise HTTPException(401, "Log in to continue.", headers={"X-Session": "none"})
     return user
 
 
@@ -79,22 +81,22 @@ def current_user(user: Annotated[dict, Depends(signed_in)]):
     return user
 
 
-def administrator(user: Annotated[dict, Depends(current_user)]):
-    if user["role"] != "admin":
-        raise HTTPException(403, "This page is for administrators.")
-    return user
-
-
-def faculty_member(user: Annotated[dict, Depends(current_user)]):
-    if user["role"] != "faculty":
-        raise HTTPException(403, "This page is for faculty members.")
-    return user
+def only(*roles, message):
+    """Guard of a route: 401 without a session, 403 when the role of the user is not in `roles`."""
+    def check(user: Annotated[dict, Depends(current_user)]):
+        if user["role"] not in roles:
+            raise HTTPException(403, message)
+        return user
+    return check
 
 
 SignedIn = Annotated[dict, Depends(signed_in)]
 User = Annotated[dict, Depends(current_user)]
-Admin = Annotated[dict, Depends(administrator)]
-Faculty = Annotated[dict, Depends(faculty_member)]
+Student = Annotated[dict, Depends(only("student", message="Routes are saved in student accounts."))]
+# The administrators can try the agents, as before. The faculty has its own page.
+Scanning = Annotated[dict, Depends(only("student", "admin", message="Skill Scanner is for students."))]
+Faculty = Annotated[dict, Depends(only("faculty", message="This page is for faculty members."))]
+Admin = Annotated[dict, Depends(only("admin", message="This page is for administrators."))]
 
 
 # ------------------------------------------------------------------ repeated wrong passwords
@@ -124,10 +126,11 @@ def _verify(username, password, message):
     return user_id
 
 
-def _start_session(response, user_id):
+def _start_session(response, user_id, remember=True):
     # Not readable by scripts, and never sent by another website.
     # Add secure=True if the application is ever served over https.
-    response.set_cookie(COOKIE, accounts.open_session(user_id), max_age=accounts.SESSION_SECONDS,
+    response.set_cookie(COOKIE, accounts.open_session(user_id, remember),
+                        max_age=accounts.SESSION_SECONDS if remember else None,
                         httponly=True, samesite="strict")
 
 
@@ -157,7 +160,7 @@ def create_account(account: NewAccount, response: Response):
 @router.post("/session")
 def log_in(credentials: Credentials, response: Response):
     user_id = _verify(credentials.username, credentials.password, "Wrong username or password.")
-    _start_session(response, user_id)
+    _start_session(response, user_id, credentials.remember)
     return _describe(next(user for user in accounts.list_users() if user["id"] == user_id))
 
 
@@ -174,12 +177,13 @@ def me(user: Annotated[dict | None, Depends(optional_user)]):
 
 
 @router.put("/me/password")
-def change_password(change: PasswordChange, user: SignedIn, response: Response):
+def change_password(change: PasswordChange, user: SignedIn, response: Response, session: SessionCookie = None):
     _verify(user["username"], change.current, "The current password is wrong.")
     if change.new == change.current or user["username"].lower() in change.new.lower():
         raise HTTPException(422, "Choose a different password that does not contain your username.")
+    remember = accounts.is_remembered(session)
     accounts.set_password(user["id"], change.new)
-    _start_session(response, user["id"])
+    _start_session(response, user["id"], remember)
     return _describe({**user, "must_change": 0})
 
 
@@ -194,12 +198,12 @@ def delete_account(confirmation: PasswordConfirmation, user: User, response: Res
 
 # ------------------------------------------------------------------ saved routes
 @router.get("/me/routes")
-def my_routes(user: User):
+def my_routes(user: Student):
     return accounts.routes_of(user["id"])
 
 
 @router.put("/me/routes/{route_id}/learned")
-def mark_learned(route_id: int, learned: Learned, user: User):
+def mark_learned(route_id: int, learned: Learned, user: Student):
     route = accounts.set_learned(user["id"], route_id, learned.skills)
     if route is None:
         raise HTTPException(404, "This route does not exist.")
@@ -207,7 +211,7 @@ def mark_learned(route_id: int, learned: Learned, user: User):
 
 
 @router.delete("/me/routes/{route_id}", status_code=204)
-def remove_route(route_id: int, user: User):
+def remove_route(route_id: int, user: Student):
     if not accounts.delete_route(user["id"], route_id):
         raise HTTPException(404, "This route does not exist.")
 

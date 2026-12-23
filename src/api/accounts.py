@@ -21,7 +21,8 @@ from datetime import datetime, timezone
 from src.machine_learning.config import ROOT
 
 DB_FILE = ROOT / "data" / "accounts.db"             # *.db files are ignored by Git
-SESSION_SECONDS = 7 * 24 * 3600
+SESSION_SECONDS = 7 * 24 * 3600                     # "Remember me"
+SHORT_SESSION_SECONDS = 12 * 3600                   # without it, and the cookie goes when the browser closes
 MAX_ROUTES = 10
 MIN_GROUP = 3                                       # no group figure below this number of students
 
@@ -153,11 +154,12 @@ def _digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def open_session(user_id):
+def open_session(user_id, remember=True):
     token = secrets.token_urlsafe(32)
     with _db() as db:
         db.execute("DELETE FROM sessions WHERE expires < ?", (time.time(),))
-        db.execute("INSERT INTO sessions VALUES(?, ?, ?)", (_digest(token), user_id, time.time() + SESSION_SECONDS))
+        db.execute("INSERT INTO sessions VALUES(?, ?, ?)",
+                   (_digest(token), user_id, time.time() + (SESSION_SECONDS if remember else SHORT_SESSION_SECONDS)))
     return token
 
 
@@ -167,6 +169,13 @@ def user_of_session(token):
             "SELECT users.id, username, role, must_change FROM sessions JOIN users ON users.id = user_id "
             "WHERE token = ? AND expires > ? AND active = 1", (_digest(token), time.time())).fetchone()
     return dict(row) if row else None
+
+
+def is_remembered(token):
+    """True for a session that lasts longer than a short one."""
+    with _db() as db:
+        row = db.execute("SELECT expires FROM sessions WHERE token = ?", (_digest(token),)).fetchone()
+    return bool(row) and row["expires"] > time.time() + SHORT_SESSION_SECONDS
 
 
 def close_session(token):

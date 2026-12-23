@@ -6,10 +6,19 @@ from fastapi.testclient import TestClient
 
 from src.agents import tools
 from src.api import app as api
-from src.api import overview
+from src.api import account_routes, accounts, overview
 from src.machine_learning.classifier import ModelNotFoundError
 
 client = TestClient(api.app)
+
+
+@pytest.fixture(autouse=True)
+def _student(monkeypatch, tmp_path):
+    """The agents only work for a signed-in student."""
+    monkeypatch.setattr(accounts, "DB_FILE", tmp_path / "accounts.db")
+    account_routes._failures.clear()
+    client.cookies.clear()
+    assert client.post("/api/account", json={"username": "sami", "password": "correct horse 9"}).status_code == 201
 
 
 @pytest.fixture(autouse=True)

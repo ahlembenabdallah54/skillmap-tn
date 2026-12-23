@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { at, ball, box, cylinder, dice, glowTexture, merge, paint, ring, tube } from "./kit.js";
 import { createGlow } from "./glow.js";
-import { createKimo } from "./kimo3d.js";
+import { createKimo, lightKimo } from "./kimo3d.js";
 
 // x, y: place; w, d, h: size; look: shape of the building; light: colour of its edges
 export const BUILDINGS = [
@@ -21,16 +21,16 @@ export const BUILDINGS = [
   { look: "steps", x: 1.75, y: 1.15, w: 0.56, h: 2.2, light: "cyan" },
   { look: "steps", x: 2.35, y: -0.75, w: 0.56, h: 0.8, light: "mint" },
 ];
-const HUES = { blue: "#2f86ff", cyan: "#22d3ff", mint: "#3df0c0", violet: "#8e6bff", amber: "#ffab3d" };
+export const HUES = { blue: "#2f86ff", cyan: "#22d3ff", mint: "#3df0c0", violet: "#8e6bff", amber: "#ffab3d" };
 
-const NIGHT = {
+export const NIGHT = {
   walls: ["#22306e", "#1c2960", "#2a3070", "#1b2859", "#262f6b"], foot: "#0f1638", trim: "#4c63c4", roof: "#1b285f",
   windows: ["#ffa62b", "#ffb83f", "#ffcb63", "#ff9420"], windowPower: 1.3, off: "#121b45", lit: 0.7, edge: 2.3,
   grass: ["#0d5a3f", "#1f8a57"], leaf: ["#0d5232", "#7be05a"], rock: ["#3b3468", "#7d74b4", "#aab6f2"], lip: "#4a56d8", path: "#33439a",
   rail: "#8ea4ff", railLight: 2.2, train: "#eef2ff", sky: "#7f92ff", ground: "#4a3aa8", ambient: 1.0,
   sun: "#c9d4ff", sunPower: 2.5, rim: "#8a55ff", rimPower: 3.4, lamps: 1, glow: { power: 0.34, floor: 1.05, exposure: 1.18 },
 };
-const DAY = {
+export const DAY = {
   walls: ["#f3f5ff", "#dfe5ff", "#cfdcff", "#dcd2ff", "#eaf0ff"], foot: "#b9c6f2", trim: "#a9bbf5", roof: "#c3cffb",
   windows: ["#7fa8f0", "#93b8f7", "#6f97e6", "#a4c4fb"], windowPower: 0.95, off: "#aebfee", lit: 0.7, edge: 1,
   grass: ["#5fc79f", "#9be3c4"], leaf: ["#2f9d74", "#7fe0a4"], rock: ["#4b3fa8", "#7a6fd6", "#a99cff"], lip: "#e6e2ff", path: "#dfe6ff",
@@ -45,7 +45,7 @@ const RAIL = { a: 3.62, b: 1.98, z: 0.5 };
 const railAt = (t) => at(RAIL.a * Math.cos(t * Math.PI * 2), RAIL.b * Math.sin(t * Math.PI * 2) - 0.02, RAIL.z + 0.05 * Math.sin(t * Math.PI * 6));
 
 /** Island: lawn, pale edge, line of light, and a rock cut in facets. */
-function island(R, depth, seed, theme, [ox, oy, oz] = [0, 0, 0]) {
+export function island(R, depth, seed, theme, [ox, oy, oz] = [0, 0, 0]) {
   const random = dice(seed);
   const n = R > 2 ? 110 : 34;
   const point = (i, scale, z, jag = 0) => {
@@ -90,7 +90,7 @@ function island(R, depth, seed, theme, [ox, oy, oz] = [0, 0, 0]) {
 }
 
 /** One building: walls, coloured lines of light, and the list of its windows. */
-function building(plan, index, theme, random) {
+export function building(plan, index, theme, random) {
   const { x, y, w, h, look } = plan;
   const wall = theme.walls[index % theme.walls.length];
   const [walls, lines, windows, extras] = [[], [], [], []];
@@ -211,7 +211,7 @@ function landmarks(theme) {
 }
 
 /** Crown of leaves: a few rough balls, darker below. */
-function treeShape(seed, [low, high]) {
+export function treeShape(seed, [low, high]) {
   const random = dice(seed);
   const leaves = [];
   for (let i = 0; i < 6; i += 1) {
@@ -229,6 +229,32 @@ function treeShape(seed, [low, high]) {
   return merge([paint(merge(leaves), low, high), paint(new THREE.CylinderGeometry(0.018, 0.028, 0.16, 8).translate(0, 0.08, 0), "#3b2c55")]);
 }
 
+/** All the windows in one drawing. */
+export function drawWindows(windows, theme, random) {
+  const pane = new THREE.PlaneGeometry(1, 1);
+  const panes = new THREE.InstancedMesh(pane, new THREE.MeshBasicMaterial(), windows.length);
+  const frames = new THREE.InstancedMesh(pane, new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.5 }), windows.length);
+  const [matrix, turn, size, front] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3()];
+  const up = new THREE.Vector3(0, 1, 0);
+  const tints = theme.windows.map((c) => new THREE.Color(c));
+  const off = new THREE.Color(theme.off);
+  const glass = new THREE.Color();
+  const setWindow = (i, lit, level = 1) => {
+    const strength = (0.72 + ((i * 37) % 10) / 18) * theme.windowPower * (windows[i].dim ?? 1);
+    panes.setColorAt(i, glass.copy(off).lerp(lit ? tints[(i * 7) % tints.length].clone().multiplyScalar(strength) : off, level));
+    windows[i].lit = lit;
+  };
+  windows.forEach((item, i) => {
+    turn.setFromAxisAngle(up, item.turn);
+    front.set(0, 0, 1).applyQuaternion(turn);
+    const p = item.p.clone();
+    frames.setMatrixAt(i, matrix.compose(p.addScaledVector(front, 0.003), turn, size.set(item.w * 1.3, item.h * 1.2, 1)));
+    panes.setMatrixAt(i, matrix.compose(p.addScaledVector(front, 0.004), turn, size.set(item.w, item.h, 1)));
+    setWindow(i, random() < theme.lit);
+  });
+  return { panes, frames, setWindow };
+}
+
 export function createCity(canvas, { dark, still = false, light = false, onHover, onPick, onKimo, onFrame }) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: "high-performance" });
   renderer.setClearColor(0x000000, 0);
@@ -244,15 +270,11 @@ export function createCity(canvas, { dark, still = false, light = false, onHover
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 60);
   const stage = new THREE.Group();                  // turns a little with the pointer
   world.add(stage);
-  const kimo = createKimo();
+  const kimo = createKimo({ city: true });
   kimo.root.scale.setScalar(0.47);
-  // KIMO has his own neutral light, so that he stays white in a blue night
   const front = new THREE.Scene();
-  const lamp = new THREE.DirectionalLight("#fff3e6", 2.1);
-  lamp.position.set(-4, 5, 7);
-  const side = new THREE.DirectionalLight("#8fb4ff", 1.6);
-  side.position.set(6, 1, 1);
-  front.add(kimo.root, new THREE.HemisphereLight("#eef1ff", "#7d78d8", 1.45), lamp, side);
+  front.add(kimo.root);
+  lightKimo(front);
   let city = null;
 
   function build(theme) {
@@ -335,27 +357,7 @@ export function createCity(canvas, { dark, still = false, light = false, onHover
     add(sights.glass, new THREE.MeshPhysicalMaterial({ color: "#7fd0ff", transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }), group, false);
 
     // ---------------------------------------------------------------- windows: one drawing for all of them
-    const pane = new THREE.PlaneGeometry(1, 1);
-    const panes = new THREE.InstancedMesh(pane, new THREE.MeshBasicMaterial(), windows.length);
-    const frames = new THREE.InstancedMesh(pane, new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.5 }), windows.length);
-    const [matrix, turn, size, front] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3()];
-    const up = new THREE.Vector3(0, 1, 0);
-    const tints = theme.windows.map((c) => new THREE.Color(c));
-    const off = new THREE.Color(theme.off);
-    const glass = new THREE.Color();
-    const setWindow = (i, lit, level = 1) => {
-      const strength = (0.72 + ((i * 37) % 10) / 18) * theme.windowPower * (windows[i].dim ?? 1);
-      panes.setColorAt(i, glass.copy(off).lerp(lit ? tints[(i * 7) % tints.length].clone().multiplyScalar(strength) : off, level));
-      windows[i].lit = lit;
-    };
-    windows.forEach((item, i) => {
-      turn.setFromAxisAngle(up, item.turn);
-      front.set(0, 0, 1).applyQuaternion(turn);
-      const p = item.p.clone();
-      frames.setMatrixAt(i, matrix.compose(p.addScaledVector(front, 0.003), turn, size.set(item.w * 1.3, item.h * 1.2, 1)));
-      panes.setMatrixAt(i, matrix.compose(p.addScaledVector(front, 0.004), turn, size.set(item.w, item.h, 1)));
-      setWindow(i, random() < theme.lit);
-    });
+    const { panes, frames, setWindow } = drawWindows(windows, theme, random);
     group.add(frames, panes);
 
     // ---------------------------------------------------------------- metro
@@ -392,6 +394,7 @@ export function createCity(canvas, { dark, still = false, light = false, onHover
     const garden = BUILDINGS.find((b) => b.look === "garden");
     const roof = [[-0.24, -0.2], [0.24, -0.22], [0.27, 0.15], [-0.27, 0.14], [0, -0.26]].map(([dx, dy], i) => [garden.x + dx, garden.y + dy, 0.62 + i * 0.05, i, garden.h * 0.82 + 0.05]);
     const forest = [...spots, ...roof];
+    const [matrix, turn, size, up, glass] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0), new THREE.Color()];
     [treeShape(5, theme.leaf), treeShape(9, theme.leaf)].forEach((shape, kind) => {
       const own = forest.filter((_, i) => i % 2 === kind);
       const trees = new THREE.InstancedMesh(shape, matte, own.length);
@@ -564,7 +567,7 @@ export function createCity(canvas, { dark, still = false, light = false, onHover
     const box = canvas.getBoundingClientRect();
     const [px, py] = [((wanted.x + 1) / 2) * window.innerWidth - box.left - kx, ((1 - wanted.y) / 2) * window.innerHeight - box.top - ky];
     spot.set(THREE.MathUtils.clamp(px / 420, -1, 1), THREE.MathUtils.clamp(-py / 320, -1, 1));
-    kimo.update(time, delta || 0.0001, spot);
+    kimo.update(time, still ? 1 : delta || 0.0001, spot);
     glow.render([world, front], camera);
     stage.updateMatrixWorld();
     onFrame?.({

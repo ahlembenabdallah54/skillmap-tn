@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { openPage } from "../access.js";
 import { cityOf } from "../world.js";
 import Icon from "./Icon.jsx";
 import Kimo from "./Kimo.jsx";
@@ -57,7 +58,7 @@ export default function City({ theme, roles, school, messages, onAsk }) {
         if (!target) return;
         // On a touch screen, the first touch shows the card
         if (pointer !== "mouse" && live.current.active !== id) setActive(id);
-        else window.location.hash = target.href;
+        else openPage(target.href);
       },
       kimo: (pressed) => (pressed && live.current.onAsk ? live.current.onAsk() : speak()),
       frame: ({ marks, kimo, width, height }) => {

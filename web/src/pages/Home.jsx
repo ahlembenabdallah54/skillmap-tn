@@ -1,10 +1,10 @@
+import { openPage } from "../access.js";
 import { plural, progressOf, withArticle } from "../journey.js";
 import { colourOf, FIELD_ORDER, islandOf, planetOf } from "../world.js";
 import City from "../components/City.jsx";
 import Icon from "../components/Icon.jsx";
 import MarketOverview from "../components/MarketOverview.jsx";
 
-const go = (page) => { window.location.hash = page; };
 const day = (date) => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 
 export default function Home({ courses, theme, user, options, network, profile, setProfile, proposal, routes, setShown }) {
@@ -18,13 +18,13 @@ export default function Home({ courses, theme, user, options, network, profile, 
   const next = progress?.current;
 
   function carryOn() {
-    if (!roadmap) return go("scanner");
+    if (!roadmap) return openPage("scanner");
     setShown(route ? route.id : "proposal");
-    go("map");
+    openPage("map");
   }
   function choose(name) {
     setProfile((current) => ({ ...current, role: name }));
-    go("scanner");
+    openPage("scanner");
   }
 
   const activity = [
@@ -110,8 +110,13 @@ export default function Home({ courses, theme, user, options, network, profile, 
           <ul className="agents">
             <li><a href="#radar"><img src={islandOf("Power BI", options.skill_types).image} alt="" />
               <h3>Job Intelligence</h3><p>Reads the offers, sorts them by field and counts the skills they ask for.</p><span>Open the Career Radar</span></a></li>
-            <li><a href="#scanner"><img src={islandOf("Machine Learning", options.skill_types).image} alt="" />
-              <h3>Career Diagnosis</h3><p>Compares what you know with what the offers ask for.</p><span>Open the Skill Scanner</span></a></li>
+            {(() => {
+              const content = (
+                <><img src={islandOf("Machine Learning", options.skill_types).image} alt="" />
+                  <h3>Career Diagnosis</h3><p>Compares what a student knows with what the offers ask for.</p></>
+              );
+              return <li>{teacher ? <div>{content}</div> : <a href="#scanner">{content}<span>Open the Skill Scanner</span></a>}</li>;
+            })()}
             <li><a href="#map"><img src={islandOf("Agile/Scrum", options.skill_types).image} alt="" />
               <h3>Career Planning</h3><p>Puts the missing skills in order, with a project and a duration for each.</p><span>Open the Skillverse Map</span></a></li>
           </ul>
