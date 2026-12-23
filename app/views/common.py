@@ -13,7 +13,7 @@ HAVE, LEARN = "You have it", "To learn"
 
 def show_source(source):
     """Always tell the user which offers are analyzed."""
-    show = {"sample": st.warning, "mock": st.error}.get(source, st.caption)
+    show = {"sample": st.warning, "combined": st.warning, "mock": st.error}.get(source, st.caption)
     show(f"**Data:** {DATA_SOURCES[source]}")
 
 

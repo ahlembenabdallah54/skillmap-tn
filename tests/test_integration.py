@@ -80,15 +80,16 @@ def test_database_is_used_first(real, monkeypatch):
     assert tools.get_data_source(jobs) == "database"
 
 
-def test_empty_database_falls_back_to_csv(real, monkeypatch, tmp_path):
-    path = tmp_path / "cleaned_jobs.csv"
+@pytest.mark.parametrize("name, source", [("cleaned_jobs.csv", "csv"), ("combined_jobs.csv", "combined")])
+def test_empty_database_falls_back_to_csv(real, monkeypatch, tmp_path, name, source):
+    path = tmp_path / name
     with open(path, "w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, ["job_id", "title", "description"])
         writer.writeheader()
         writer.writerow(_job())
     monkeypatch.setattr(tools, "real_get_job_data", lambda: [])
     monkeypatch.setattr(tools, "CSV_FILES", (path,))
-    assert tools.get_data_source(tools.get_job_data()) == "csv"
+    assert tools.get_data_source(tools.get_job_data()) == source
 
 
 def test_no_data_raises(real, monkeypatch):
