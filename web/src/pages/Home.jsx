@@ -10,7 +10,7 @@ const day = (date) => new Date(date).toLocaleDateString("en-GB", { day: "numeric
 export default function Home({ courses, theme, user, options, network, profile, setProfile, proposal, routes, setShown }) {
   const teacher = user?.role === "faculty";
   const route = routes[0];
-  const role = route?.role ?? proposal?.analysis.role ?? profile.role;
+  const role = route?.role ?? proposal?.analysis.role ?? (profile.role || "Data Analyst");
   const field = network?.roles.find((item) => item.name === role)?.field;
   const roadmap = route?.roadmap ?? proposal?.plan.roadmap;
   const learned = route?.learned ?? [];

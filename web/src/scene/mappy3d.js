@@ -123,7 +123,7 @@ export function createMappy({ city = false } = {}) {
   return {
     root,
     greet() { wave = 1; smile = 2.4; },
-    /** idle, hello (waves until the next mood), explain, think, shy (hands on the eyes), sad or cheer. side: 1 right, -1 left. */
+    /** idle, hello (waves until the next mood), listen, joy (a small hop), explain, think, shy (hands on the eyes), sad or cheer. side: 1 right, -1 left. */
     setMood(next, side = 1) {
       aim = side;
       if (next === mood) return;
@@ -142,16 +142,18 @@ export function createMappy({ city = false } = {}) {
       if (mood === "cheer") goal.set(0, 0.5);
       if (mood === "explain") goal.set(aim * 0.75, -0.05);
       if (mood === "think") goal.set(0.45, 0.85);
+      if (mood === "listen") goal.set(aim * 0.85, -0.12);
       look.lerp(goal, still ? 1 : Math.min(1, delta * (mood === "sad" ? 16 : 6)));
-      const jump = mood === "cheer" && !still ? Math.abs(Math.sin(since * 7)) * 0.26 : 0;
+      const jump = mood === "cheer" && !still ? Math.abs(Math.sin(since * 7)) * 0.26
+        : mood === "joy" && !still && since < 0.9 ? Math.abs(Math.sin(since * 7)) * 0.14 : 0;
       body.position.y = (still ? 0 : Math.sin(time * 1.5) * 0.07) + jump;
       head.rotation.set(-look.y * 0.16, look.x * 0.32, (still ? 0 : Math.sin(time * 0.8) * 0.03) + (mood === "sad" ? 0.09 : 0));
-      antenna.rotation.z = still ? 0 : Math.sin(time * 2.1) * 0.045 - look.x * 0.08 + (mood === "sad" ? -0.3 * Math.min(1, since * 3) : 0);
+      antenna.rotation.z = still ? 0 : Math.sin(time * 2.1) * 0.045 - look.x * 0.08 + (mood === "think" ? Math.sin(time * 6) * 0.13 : 0) + (mood === "sad" ? -0.3 * Math.min(1, since * 3) : 0);
 
       if (time > nextBlink + 0.16) nextBlink = time + 2.4 + Math.random() * 3.5;
       const blinking = time > nextBlink ? Math.max(0.08, Math.abs(1 - (time - nextBlink) / 0.08)) : 1;
       if (!still) smile = Math.max(0, smile - delta);
-      happy.visible = mood === "cheer" || mood === "hello" || (mood === "idle" && smile > 0);
+      happy.visible = mood === "cheer" || mood === "hello" || mood === "joy" || (mood === "idle" && smile > 0);
       open.forEach((eye) => {
         eye.visible = !happy.visible;
         eye.position.copy(onFace(eye.userData.home + look.x * 0.12, 0.02 + look.y * 0.09));

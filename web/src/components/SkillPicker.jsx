@@ -1,10 +1,15 @@
 import { useId, useRef, useState } from "react";
+import { skillIcon } from "../world.js";
+import Icon from "./Icon.jsx";
 
 const MAX_CHOICES = 8;
 const simple = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-/** Text field with suggestions. A skill missing from the list can also be typed. */
-export default function SkillPicker({ all, value, onChange }) {
+/**
+ * Text field with suggestions. A skill missing from the list can also be typed.
+ * taken: skills already used elsewhere, never proposed or added twice.
+ */
+export default function SkillPicker({ id: field, label, all, types, value, taken = value, onChange }) {
   const id = useId();
   const input = useRef(null);
   const [text, setText] = useState("");
@@ -14,7 +19,7 @@ export default function SkillPicker({ all, value, onChange }) {
   const query = simple(text.trim());
   const choices = query
     ? all
-        .filter((skill) => !value.includes(skill) && simple(skill).includes(query))
+        .filter((skill) => !taken.includes(skill) && simple(skill).includes(query))
         .sort((a, b) => simple(b).startsWith(query) - simple(a).startsWith(query))
         .slice(0, MAX_CHOICES)
     : [];
@@ -22,7 +27,7 @@ export default function SkillPicker({ all, value, onChange }) {
 
   function add(skill) {
     const name = skill.trim();
-    if (name && !value.some((other) => simple(other) === simple(name))) onChange([...value, name]);
+    if (name && !taken.some((other) => simple(other) === simple(name))) onChange([...value, name]);
     setText("");
     setActive(0);
     input.current.focus();
@@ -48,7 +53,7 @@ export default function SkillPicker({ all, value, onChange }) {
     <div className="picker" onClick={() => input.current.focus()}>
       {value.map((skill) => (
         <span className="chip" key={skill}>
-          {skill}
+          <Icon name={skillIcon(skill, types)} />{skill}
           <button type="button" aria-label={`Remove ${skill}`} onClick={() => onChange(value.filter((s) => s !== skill))}>
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
           </button>
@@ -56,7 +61,8 @@ export default function SkillPicker({ all, value, onChange }) {
       ))}
       <input
         ref={input}
-        id="skills"
+        id={field}
+        aria-label={label}
         value={text}
         maxLength={60}
         autoComplete="off"
@@ -80,7 +86,7 @@ export default function SkillPicker({ all, value, onChange }) {
             aria-selected={index === active}
             onMouseDown={(event) => { event.preventDefault(); add(skill); }}
           >
-            {skill}
+            <Icon name={skillIcon(skill, types)} />{skill}
           </li>
         ))}
       </ul>

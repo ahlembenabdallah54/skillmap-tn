@@ -20,7 +20,8 @@ import MapPage from "./pages/MapPage.jsx";
 import Radar from "./pages/Radar.jsx";
 import Scanner from "./pages/Scanner.jsx";
 
-const EMPTY_PROFILE = { role: "Data Analyst", skills: [], hours: 8 };
+/** Shared by the chat, the form and the other pages. learn: skills to learn. beginner: said "no skill yet". */
+const EMPTY_PROFILE = { role: "", skills: [], learn: [], hours: null, beginner: false };
 const OLD_ADDRESSES = { route: "scanner", market: "radar", space: "journey" };
 /** "#radar/Data Scientist" opens the radar on this profession. */
 const readAddress = () => {
@@ -137,6 +138,7 @@ export default function App() {
         ...current,
         role: current.skills.length || !saved.length ? current.role : saved[0].role,
         skills: current.skills.length ? current.skills : user.skills,
+        hours: current.hours ?? saved[0]?.hours_per_week ?? null,
       }));
     }).catch((e) => setError(e.message));
   }, [student]);
@@ -153,9 +155,9 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const scan = useCallback(async (asking) => {
+  const scan = useCallback(async (asking, onStep) => {
     const mine = visit.current;
-    const result = await api.analyze({ role: asking.role, skills: asking.skills, hours_per_week: asking.hours });
+    const result = await api.analyze({ role: asking.role, skills: asking.skills, hours_per_week: asking.hours }, onStep);
     if (mine !== visit.current) return null;
     setAnalysis(result);
     setPlan({ roadmap: result.roadmap, report: result.report, approved: false });

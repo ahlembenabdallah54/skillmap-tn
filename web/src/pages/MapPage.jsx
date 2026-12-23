@@ -52,7 +52,7 @@ function Expedition({ route, saved, theme, user, options, network, world }) {
   const other = network.roles.find((item) => item.name === compared);
   const sharedSkill = (skill) => (other ? other.demand.some((row) => row.skill === skill) : isShared(network, skill));
   function changeDestination(role) {
-    world.setProfile((profile) => ({ ...profile, role, skills: route.mine }));
+    world.setProfile((profile) => ({ ...profile, role, skills: route.mine, learn: profile.learn.filter((skill) => !route.mine.includes(skill)) }));
     openPage("scanner");
   }
   const shared = { roadmap, learned, current, types: options.skill_types, selected, onSelect: setSelected };

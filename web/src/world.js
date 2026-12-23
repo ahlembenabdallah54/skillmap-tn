@@ -62,3 +62,12 @@ export function islandKey(skill, types) {
   return TYPE_TO_ISLAND[types[skill]] ?? "career";
 }
 export const islandOf = (skill, types) => ISLANDS[islandKey(skill, types)];
+
+// ------------------------------------------------------------------ icons (components/Icon.jsx)
+const SKILL_ICONS = { programming: "code", data: "chart", ai: "brain", databases: "database", web: "web", cloud: "cloud", security: "admin", embedded: "chip", career: "offers" };
+export const skillIcon = (skill, types) => SKILL_ICONS[islandKey(skill, types)];
+const ROLE_ICONS = {
+  "Data Analyst": "analyst", "Data Scientist": "scientist", "Data Engineer": "database", "Machine Learning Engineer": "brain", "Software Developer": "code",
+  "Mobile Developer": "phone", "Cybersecurity Analyst": "admin", "DevOps / Cloud Engineer": "devops", "Network & Systems Engineer": "network", "Embedded & IoT Engineer": "chip",
+};
+export const roleIcon = (role) => ROLE_ICONS[role] ?? "offers";

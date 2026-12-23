@@ -67,7 +67,7 @@ Then open http://localhost:8000.
 |---|---|
 | Overview | Interactive 3D city of the professions, market overview, next step |
 | Career Radar | Most requested skills by field or profession |
-| Skill Scanner | Student profile and diagnosis |
+| Skill Scanner | Conversation with Mappy or form, student profile and diagnosis |
 | Skillverse Map | The roadmap as a metro line, approved by the student |
 | My Journey | Saved routes, learned skills, achievements |
 | My Courses (faculty) | Most requested skills in the internship offers, compared with the courses |

@@ -13,11 +13,13 @@ import json
 import logging
 import os
 import re
+from urllib.parse import urlparse
 
 import requests
 
+from src.agents.reading import mentioned_skills as _mentioned_skills
+from src.agents.reading import read_message
 from src.agents.roles import NOT_IDENTIFIED, ROLES, identify_role
-from src.nlp.skill_extractor import extract_job_skills
 from src.nlp.skill_normalizer import normalize_skill, skill_category
 
 logger = logging.getLogger(__name__)
@@ -26,6 +28,11 @@ TIMEOUT = 30
 
 class LLMError(RuntimeError):
     """The LLM is unreachable or its answer cannot be used."""
+
+
+def service():
+    """Name of the computer that answers, for the information given to the student. Never the key."""
+    return urlparse(os.getenv("LLM_BASE_URL", "")).hostname if is_configured() else None
 
 
 def is_configured():
@@ -53,11 +60,6 @@ def chat(system, user):
 
 
 # ------------------------------------------------------------------ understand the request
-def _mentioned_skills(text):
-    # Written as an explicit list, so that short names such as "R" or "C" are accepted
-    return extract_job_skills("", f"Compétences et outils : {text}")["skills"]
-
-
 def understand_request(text):
     """
     {"target_role", "skills", "source": "llm" | "rules"} found in a free-text request.
@@ -66,12 +68,9 @@ def understand_request(text):
     The student must confirm the result before it is used as a profile.
     """
     mentioned = _mentioned_skills(text)
-    role = identify_role(text)
-    # The name of the target role is not a declared skill ("I want to do DevOps")
-    without_role = text
-    for name in [role, *ROLES[role][1]] if role in ROLES else []:
-        without_role = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", without_role, flags=re.IGNORECASE)
-    rules = {"target_role": role, "skills": _mentioned_skills(without_role), "source": "rules"}
+    # The rules separate the skills the student has from the ones they do not know or want to learn
+    reading = read_message(text)
+    rules = {"target_role": reading.role or identify_role(text), "skills": reading.known, "source": "rules"}
     if not is_configured():
         return rules
 
@@ -90,7 +89,8 @@ def understand_request(text):
     except (LLMError, AttributeError, KeyError, TypeError, ValueError) as error:
         logger.warning("Request read with the rules, not the LLM: %s", error)
         return rules
-    return {"target_role": role, "skills": [s for s in mentioned if s in skills], "source": "llm"}
+    return {"target_role": role, "skills": [s for s in mentioned if s in skills and s not in reading.unknown],
+            "source": "llm"}
 
 
 # ------------------------------------------------------------------ word the explanation

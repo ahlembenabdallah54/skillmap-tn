@@ -29,7 +29,7 @@ Create the first administrator in a terminal (nobody can register as administrat
 python -m src.api.create_admin
 ```
 
-- The agents only work for a student or an administrator: `/api/understand` and `/api/analyses` answer 401 without a session and 403 to another role.
+- The agents only work for a student or an administrator: `/api/coach`, `/api/understand` and `/api/analyses` (and its `/stream`) answer 401 without a session and 403 to another role.
 - "Remember me" keeps the session for 7 days. Without it, it ends with the browser, and after 12 hours at the latest.
 - Accounts are in `data/accounts.db`. Git ignores this file: never share it.
 - Passwords are hashed with scrypt, session keys with SHA-256. Five wrong passwords block a username for five minutes.
@@ -59,7 +59,9 @@ to update `src/api/static`, then commit both folders.
 | `src/components/MarketOverview.jsx` | The four figures, with a period |
 | `src/components/Header.jsx`, `src/components/Dropdown.jsx` | Navigation, notifications, account menu |
 | `src/pages/Radar.jsx` | Career Radar: most requested skills, comparison of two roles, links between fields |
-| `src/pages/Scanner.jsx` | Skill Scanner: profile form and diagnosis |
+| `src/pages/Scanner.jsx` | Skill Scanner: the conversation, the form, the shared profile and the diagnosis |
+| `src/scanner/` | Parts of this page: `ChatPanel`, `ManualForm`, `ProfileCard`, `LabStage`, `ScanProgress` |
+| `src/scene/lab.js` | Mappy on his 3D platform, with the scanning rings |
 | `src/pages/MapPage.jsx` | Skillverse Map: the route, approval, station details |
 | `src/pages/Journey.jsx` | My Journey: saved routes, learned skills, achievements |
 | `src/pages/Faculty.jsx` | Faculty: requested skills compared with the courses |
@@ -135,3 +137,15 @@ Achievements only count skills that the student marked as learned. There are no 
 - An analysis stays in memory, only its owner can open it, and it disappears when the server stops. Only approved
   routes are saved.
 - The Career Radar is calculated once. Restart the server after changing the offers.
+
+## Conversation of the Skill Scanner
+
+One message sent by the student is one call to `POST /api/coach`: `{text, profile, asked}`. Nothing is sent while the student types.
+
+1. `src/agents/reading.py` reads the message with rules, in English and French: career, known skills, negations ("not SQL", "never used Docker"), skills to learn, corrections, hours.
+2. If an LLM is set in `.env`, `src/agents/conversation.py` asks it to read the same message. Its answer is checked: a skill must be written in the message, a career must be one of the ten, and a skill the student denies is never added to the known ones. It can add one short sentence. If it fails, the rules answer and the page says "Basic mode".
+3. The questions, the counts and the quick replies are written by the code from the profile and the real offers.
+
+The server keeps no conversation. The LLM receives the message, the draft profile and the last question, never the username. A student can send 20 messages a minute.
+
+`POST /api/analyses/stream` runs the same workflow as `/api/analyses` and sends one line at the end of each step. The page shows these steps, without a percentage or an added delay.

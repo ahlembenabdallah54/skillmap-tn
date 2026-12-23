@@ -235,9 +235,6 @@
 .metro .station.shared .stop-mark { box-shadow: 0 0 0 4px var(--shared); }
 .rail.next { stroke: var(--gold); }
 .traveller .moving > img { animation: hover .35s ease-in-out infinite alternate; }
-.booth-guide { position: relative; z-index: 1; display: grid; justify-items: center; gap: .5rem; margin-bottom: -1.2rem; }
-.booth-guide .speech { max-width: 22rem; text-align: center; }
-.booth-guide .speech::before { left: calc(50% - 8px); bottom: -6px; }
 .hush { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; margin: -.3rem -.5rem -.4rem .2rem; vertical-align: middle; border: 0; border-radius: 50%; background: none; color: var(--soft); pointer-events: auto; }
 .hush:hover { background: var(--edge); color: var(--text); }
 .hush .icon { width: 1.05rem; }

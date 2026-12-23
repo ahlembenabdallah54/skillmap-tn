@@ -129,6 +129,7 @@ def test_only_an_approved_route_of_a_signed_in_student_is_saved():
 
 PROFILE = {"role": "Data Analyst", "skills": ["Python"]}
 AGENT_CALLS = [("/api/understand", {"text": "I know Python"}), ("/api/analyses", PROFILE),
+               ("/api/coach", {"text": "I know Python"}), ("/api/analyses/stream", PROFILE),
                ("/api/analyses/abc/plan", {"kept": []}), ("/api/analyses/abc/save", {"kept": ["SQL"], "approved": True})]
 
 
@@ -139,6 +140,8 @@ def test_agents_never_run_for_a_visitor_or_a_faculty_member(monkeypatch, url, bo
         raise AssertionError("the agents were called")
     monkeypatch.setattr("src.api.app.run_analysis", forbidden)
     monkeypatch.setattr("src.api.app.llm.understand_request", forbidden)
+    monkeypatch.setattr("src.api.app.conversation.turn", forbidden)
+    monkeypatch.setattr("src.api.app.skillmap_graph", None)
     answer = _client().post(url, json=body)
     assert answer.status_code == 401 and answer.headers["x-session"] == "none"
     assert faculty.post(url, json=body).status_code == 403

@@ -5,22 +5,24 @@ Thin layer between the React front end (web/) and the existing Python modules.
 It contains no calculation: every route calls a function of src/agents or src/nlp.
 """
 
+import json
 import logging
+import time
 import uuid
-from collections import Counter, OrderedDict
+from collections import Counter, OrderedDict, defaultdict, deque
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field, StringConstraints
 
-from src.agents import llm, tools
-from src.agents.graph import run_analysis
+from src.agents import conversation, llm, tools
+from src.agents.graph import run_analysis, skillmap_graph
 from src.agents.learning_catalog import CATALOG
 from src.agents.nodes import LIMITS, plan_for
 from src.agents.roles import ROLES, select_offers, supported_roles
@@ -34,6 +36,7 @@ from src.nlp.skill_normalizer import load_taxonomy, normalize_skill
 logger = logging.getLogger(__name__)
 STATIC = Path(__file__).with_name("static")          # front end built by `npm run build`
 MAX_ANALYSES = 50
+MAX_MESSAGES = 20                                    # messages to Mappy, per student and per minute
 
 app = FastAPI(title="SKILLMAP TN")
 # Refuse requests that reach the server under another name
@@ -65,6 +68,21 @@ class Profile(BaseModel):
     role: str
     skills: list[SkillName] = Field(default=[], max_length=80)
     hours_per_week: int = Field(default=8, ge=1, le=60)
+
+
+class Draft(BaseModel):
+    """Profile being built in the conversation."""
+    role: str | None = Field(default=None, max_length=60)
+    known: list[SkillName] = Field(default=[], max_length=80)
+    learn: list[SkillName] = Field(default=[], max_length=80)
+    hours: int | None = Field(default=None, ge=1, le=60)
+    beginner: bool = False
+
+
+class Message(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    profile: Draft = Draft()
+    asked: Literal["role", "skills", "hours"] | None = None
 
 
 class PlanChoice(BaseModel):
@@ -106,6 +124,30 @@ def understand(request: UserRequest, user: Scanning):
     return {"role": found["target_role"] if found["target_role"] in ROLES else None, "skills": found["skills"]}
 
 
+# ------------------------------------------------------------------ conversation with Mappy
+_messages: dict = defaultdict(deque)
+
+
+@app.get("/api/coach")
+def coach(user: Scanning):
+    """Which service reads the messages. The key is never sent."""
+    return {"llm": llm.is_configured(), "service": llm.service()}
+
+
+@app.post("/api/coach")
+def talk(message: Message, user: Scanning):
+    """One message to Mappy: what he understood, the updated profile and the next question. Nothing is stored."""
+    with _lock:
+        recent = _messages[user["id"]]
+        while recent and recent[0] < time.monotonic() - 60:
+            recent.popleft()
+        if len(recent) >= MAX_MESSAGES:
+            raise HTTPException(429, "That is a lot of messages. Wait a minute, then send it again.")
+        recent.append(time.monotonic())
+    return conversation.turn(message.text, message.profile.model_dump(), message.asked, _network()["roles"])
+
+
+# ------------------------------------------------------------------ analyses
 def _store(result, owner):
     key = uuid.uuid4().hex
     with _lock:
@@ -129,10 +171,46 @@ def analyze(profile: Profile, user: Scanning):
     """Run the agents for a profile."""
     if profile.role not in ROLES:
         raise HTTPException(422, "Choose one of the supported roles.")
-    result = run_analysis(profile.skills, target_role=profile.role, hours_per_week=profile.hours_per_week)
+    return _answer(run_analysis(profile.skills, target_role=profile.role, hours_per_week=profile.hours_per_week), profile, user)
+
+
+# Steps of the workflow (src/agents/graph.py) that are worth showing, in their order
+STEPS = ["retrieve_jobs", "classify_jobs", "analyze_market", "calculate_gap", "build_roadmap", "assemble_response"]
+
+
+@app.post("/api/analyses/stream")
+def analyze_with_steps(profile: Profile, user: Scanning):
+    """Same analysis, one JSON line for each finished step, then the result: nothing is slowed down or estimated."""
+    if profile.role not in ROLES:
+        raise HTTPException(422, "Choose one of the supported roles.")
+
+    def lines():
+        state = {"user_query": "", "target_role": profile.role, "student_skills": list(profile.skills), "hours_per_week": profile.hours_per_week}
+        try:
+            for path, mode, data in skillmap_graph.stream(state, stream_mode=["updates", "values"], subgraphs=True):
+                if mode == "values" and not path:
+                    state = data
+                elif mode == "updates":
+                    for step in data:
+                        if step in STEPS:
+                            yield json.dumps({"step": step}) + "\n"
+            yield json.dumps({"result": _answer(state, profile, user)}, ensure_ascii=False) + "\n"
+        except HTTPException as error:
+            yield json.dumps({"error": error.detail}) + "\n"
+        except (ModelNotFoundError, tools.NoJobDataError) as error:
+            handler = model_missing if isinstance(error, ModelNotFoundError) else data_missing
+            yield json.dumps({"error": json.loads(handler(None, error).body)["detail"]}) + "\n"
+        except Exception:                                # the answer has begun: the page must still learn about it
+            logger.exception("Analysis stopped")
+            yield json.dumps({"error": "The analysis stopped before the end. Try again."}) + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson")
+
+
+def _answer(result, profile, user):
+    """What the pages show of an analysis."""
     if "skill_gap" not in result:
         raise HTTPException(404, result["final_response"])
-
     return {
         "id": _store(result, user["id"]),
         "role": result["target_role"],

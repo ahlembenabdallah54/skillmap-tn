@@ -1,0 +1,17 @@
+import{$ as e,L as t,M as n,W as r,Z as i,g as a,w as o}from"./mappy3d-D_GUPO_k.js";var s=`varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }`,c=(e,t)=>new r({uniforms:e,vertexShader:s,fragmentShader:`varying vec2 at; ${t}`,depthTest:!1,depthWrite:!1,blending:0}),l=c({map:{value:null},floor:{value:1}},`uniform sampler2D map; uniform float floor;
+  void main() { vec3 c = min(texture2D(map, at).rgb, vec3(6.)); float m = max(c.r, max(c.g, c.b));
+    gl_FragColor = vec4(c * smoothstep(floor, floor + .5, m), 1.); }`),u=c({map:{value:null},step:{value:new i}},`uniform sampler2D map; uniform vec2 step;
+  void main() { vec3 c = texture2D(map, at).rgb * .1964;
+    c += (texture2D(map, at + step * 1.41).rgb + texture2D(map, at - step * 1.41).rgb) * .2969;
+    c += (texture2D(map, at + step * 3.29).rgb + texture2D(map, at - step * 3.29).rgb) * .0945;
+    c += (texture2D(map, at + step * 5.18).rgb + texture2D(map, at - step * 5.18).rgb) * .0104;
+    gl_FragColor = vec4(c, 1.); }`),d=c({map:{value:null},near:{value:null},far:{value:null},power:{value:.6},exposure:{value:1}},`
+  uniform sampler2D map, near, far; uniform float power, exposure;
+  vec3 tone(vec3 c) { c *= exposure; float x = min(c.r, min(c.g, c.b)); float o = x < .08 ? x - 6.25 * x * x : .04; c -= o;
+    float p = max(c.r, max(c.g, c.b)); if (p < .76) return c; float d = .24; float q = 1. - d * d / (p + d - .76); c *= q / p;
+    float g = 1. - 1. / (.15 * (p - q) + 1.); return mix(c, vec3(q), g); }
+  vec3 srgb(vec3 c) { c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+  void main() { vec4 s = texture2D(map, at); float a = clamp(s.a, 0., 1.);
+    vec3 light = (texture2D(near, at).rgb * .6 + texture2D(far, at).rgb) * power;
+    vec3 solid = srgb(tone(s.rgb / max(a, .004) + light)); vec3 air = srgb(tone(s.rgb * step(a, .004) + light));
+    float cover = max(air.r, max(air.g, air.b)); gl_FragColor = vec4(solid * a + air * (1. - a), a + cover * (1. - a)); }`);function f(r){let i=(t=0,n=!1)=>new e(4,4,{type:o,samples:t,depthBuffer:n}),s=i(4,!0),c=[i(),i()],f=[i(),i()],p=new n(new t(2,2));p.frustumCulled=!1;let m=new a,h=(e,t)=>{p.material=e,r.setRenderTarget(t),r.render(p,m)},g=([e,t],n)=>{[[e,t,n/e.width,0],[t,e,0,n/e.height]].forEach(([e,t,n,r])=>{u.uniforms.map.value=e.texture,u.uniforms.step.value.set(n,r),h(u,t)})};return{active:!0,settings({power:e,floor:t,exposure:n}){this.power=e,l.uniforms.floor.value=t,d.uniforms.exposure.value=n},resize(e,t){s.setSize(e,t),c.forEach(n=>n.setSize(Math.ceil(e/4),Math.ceil(t/4))),f.forEach(n=>n.setSize(Math.ceil(e/12),Math.ceil(t/12)))},render(e,t){r.setRenderTarget(s),r.clear(),e.forEach(e=>r.render(e,t)),this.active&&(l.uniforms.map.value=s.texture,h(l,c[0]),g(c,1),l.uniforms.map.value=c[0].texture,u.uniforms.map.value=c[0].texture,u.uniforms.step.value.set(1/c[0].width,0),h(u,f[0]),g(f,1),g(f,1.8)),Object.assign(d.uniforms.map,{value:s.texture}),Object.assign(d.uniforms.near,{value:c[0].texture}),Object.assign(d.uniforms.far,{value:f[0].texture}),d.uniforms.power.value=this.active?this.power:0,h(d,null)},dispose(){[s,...c,...f].forEach(e=>e.dispose()),p.geometry.dispose()}}}export{f as t};
