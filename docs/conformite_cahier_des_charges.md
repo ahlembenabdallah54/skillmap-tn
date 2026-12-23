@@ -10,12 +10,12 @@
 | EF02 | Nettoyer et dédupliquer | Fait | Page Job monitor (annonces stockées, uniques, doublons, rejets) |
 | EF03 | Extraire les compétences | Fait | Page Skill extraction, `src/nlp/` |
 | EF04 | Classer une annonce | Fait | Page Classification, `src/machine_learning/` |
-| EF05 | Consulter les indicateurs | Fait | Page Market explorer (filtre par catégorie, effectifs, source) |
+| EF05 | Consulter les indicateurs | Fait | Pages Market explorer (Streamlit) et Career Radar (web) (filtre par catégorie, effectifs, source) |
 | EF06 | Créer un profil étudiant | Fait | Page Career advisor (formulaire ou texte libre à confirmer) |
-| EF07 | Diagnostic de compétences | Fait | Page Career advisor, `src/analysis/skill_gap.py` |
-| EF08 | Plan de progression | Fait | `src/agents/roadmap.py`, plan approuvé par l'étudiant |
+| EF07 | Diagnostic de compétences | Fait | Pages Career advisor et Skill Scanner, `src/analysis/skill_gap.py` |
+| EF08 | Plan de progression | Fait | `src/agents/roadmap.py`, page Skillverse Map, plan approuvé par l'étudiant |
 | EF09 | Orchestrer le workflow | Fait | `src/agents/graph.py`, journal dans `logs/agent_calls.jsonl` |
-| EF10 | Vue université | Fait | Page Market explorer, indicateurs agrégés seulement |
+| EF10 | Vue université | Fait | Pages Market explorer et Administration, indicateurs agrégés seulement |
 | EF11 | Gérer erreurs et manque de données | Fait | Rôle non reconnu, données insuffisantes, modèle absent, LLM indisponible |
 
 ## Règles de contrôle des agents
@@ -29,6 +29,16 @@
 | Validation de l'utilisateur | Le profil lu dans un texte libre est à confirmer ; le plan reste une proposition jusqu'à son approbation |
 | Journalisation | Outil, agent, statut et durée de chaque appel, sans le contenu du profil |
 | Fournisseur LLM configurable | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` dans `.env` ; sans réglage, l'application fonctionne avec des règles |
+
+## Utilisateurs (application web)
+
+| Utilisateur | Accès |
+|---|---|
+| Étudiant | Compte personnel, routes enregistrées, progression, suppression du compte |
+| Université | Totaux agrégés dans l'administration, affichés à partir de 3 étudiants |
+| Équipe projet | Administration : comptes, modèle, évaluation, journal des agents. L'import du corpus reste dans Streamlit (Job monitor) |
+
+Données personnelles : un pseudonyme, un mot de passe protégé (scrypt) et les routes approuvées. Ni nom, ni email.
 
 ## Écarts à expliquer
 

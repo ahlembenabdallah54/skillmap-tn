@@ -14,9 +14,11 @@ def _fresh():
     api._analyses.clear()
     api._classified_offers.cache_clear()
     api._market.cache_clear()
+    api._network.cache_clear()
     yield
     api._classified_offers.cache_clear()
     api._market.cache_clear()
+    api._network.cache_clear()
 
 
 def _analyze(**changes):
@@ -26,6 +28,7 @@ def _analyze(**changes):
 def test_options():
     data = client.get("/api/options").json()
     assert "Data Analyst" in data["roles"] and "Python" in data["skills"] and data["llm"] is False
+    assert set(data["skill_types"]) == set(data["skills"]) and data["skill_types"]["PyTorch"] == "ML & IA"
 
 
 def test_understand():
@@ -68,6 +71,14 @@ def test_market():
     data = client.get("/api/market", params={"category": "Data & BI"}).json()
     assert data["total_offers"] == 2 and data["demand"][0]["skill"] == "Python"
     assert client.get("/api/market", params={"category": "Astronomy"}).status_code == 422
+
+
+def test_network():
+    data = client.get("/api/network").json()
+    assert data["total_offers"] == 2 and data["hub"] == "Python"
+    assert {field["name"] for field in data["fields"]} <= set(api.IT_CATEGORIES)
+    assert {role["name"] for role in data["roles"]} == set(api.ROLES)
+    assert all([row["skill"] for row in role["demand"][:3]] == role["skills"] for role in data["roles"])
 
 
 @pytest.mark.parametrize("error", [ModelNotFoundError("absent"), tools.NoJobDataError("No job offers found.")])

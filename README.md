@@ -55,13 +55,25 @@ The training step is required once: the model file is not stored in Git.
 
 ## Web application (React)
 
-A second interface uses the same Python code through a small API. It needs no other installation:
+The Skillverse, our main interface, uses the same Python code through a small API. It needs no other installation:
 
 ```powershell
 python -m src.api
 ```
 
-Then open http://localhost:8000. See [`web/README.md`](web/README.md) to change the pages.
+Then open http://localhost:8000.
+
+| Page | Content |
+|---|---|
+| Home Base | Next step of the student, the three agents, the destinations |
+| Career Radar | Most requested skills by field or profession |
+| Skill Scanner | Student profile and diagnosis |
+| Skillverse Map | The roadmap as a metro line, approved by the student |
+| My Journey | Saved routes, learned skills, achievements |
+| Administration | Accounts, group totals, model and agent journal |
+
+To open the administration, first run
+`python -m src.api.create_admin`. See [`web/README.md`](web/README.md) for the accounts and to change the pages.
 
 ## Optional settings
 

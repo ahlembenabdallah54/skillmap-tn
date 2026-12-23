@@ -227,3 +227,6 @@ tests/fixtures/*
 
 # Front end
 node_modules/
+
+# Images drawn again with web/art
+web/art/out/

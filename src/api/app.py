@@ -16,12 +16,15 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field, StringConstraints
 
 from src.agents import llm, tools
 from src.agents.graph import run_analysis
 from src.agents.nodes import LIMITS, plan_for
-from src.agents.roles import ROLES, supported_roles
+from src.agents.roles import ROLES, select_offers, supported_roles
+from src.api import accounts
+from src.api.account_routes import User, router as account_router
 from src.machine_learning.classifier import ModelNotFoundError
 from src.machine_learning.config import IT_CATEGORIES
 from src.nlp.skill_normalizer import load_taxonomy, normalize_skill
@@ -31,8 +34,11 @@ STATIC = Path(__file__).with_name("static")          # front end built by `npm r
 MAX_ANALYSES = 50
 
 app = FastAPI(title="SKILLMAP TN")
+# Refuse requests that reach the server under another name
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+app.include_router(account_router)
 
-# Last analyses, in memory only: nothing about the student is written to disk
+# Last analyses, in memory only. A route is written to disk only when a signed-in student approves it
 _analyses: OrderedDict = OrderedDict()
 _lock = Lock()
 
@@ -75,6 +81,7 @@ def options():
         "roles": supported_roles(),
         "skills": sorted((s["name"] for s in load_taxonomy()["skills"]), key=str.casefold),
         "categories": IT_CATEGORIES,
+        "skill_types": {s["name"]: s["category"] for s in load_taxonomy()["skills"]},   # choice of the island
         "llm": llm.is_configured(),
     }
 
@@ -135,6 +142,25 @@ def plan(key: str, choice: PlanChoice):
     return {"roadmap": updated["roadmap"], "report": updated["final_response"], "approved": choice.approved}
 
 
+@app.post("/api/analyses/{key}/save", status_code=201)
+def save(key: str, choice: PlanChoice, user: User):
+    """Keep an approved route in the space of the student."""
+    with _lock:
+        result = _analyses.get(key)
+    if result is None:
+        raise HTTPException(404, "This analysis is no longer available. Build your route again.")
+    roadmap = plan_for(result, choice.kept, approved=True)["roadmap"]
+    if not choice.approved or not roadmap:
+        raise HTTPException(422, "Approve a route with at least one skill before saving it.")
+    try:
+        route_id = accounts.save_route(
+            user["id"], result["target_role"], result["scope"]["category"], result["hours_per_week"],
+            result["market_analysis"]["total_jobs"], result["student_skills"], roadmap)
+    except accounts.AccountError as error:
+        raise HTTPException(409, str(error)) from None
+    return {"id": route_id}
+
+
 @lru_cache(maxsize=1)
 def _classified_offers():
     jobs = tools.get_job_data()
@@ -164,6 +190,39 @@ def market(category: str = ""):
     if category and category not in IT_CATEGORIES:
         raise HTTPException(422, "Unknown category.")
     return _market(category)
+
+
+@lru_cache(maxsize=1)
+def _network():
+    jobs, categories = _classified_offers()
+    labelled = [{"job_id": job["job_id"], "category": name} for job, name in zip(jobs, categories)]
+    fields = [{"name": name, "offers": data["selected_offers"], "demand": data["demand"]}
+              for name in IT_CATEGORIES for data in [_market(name)] if data["demand"]]
+
+    # The hub is the skill found among the main skills of the most fields
+    presence, offers = Counter(), Counter()
+    for field in fields:
+        for row in field["demand"]:
+            presence[row["skill"]] += 1
+            offers[row["skill"]] += row["offers"]
+    hub = max(presence, key=lambda skill: (presence[skill], offers[skill]), default=None)
+
+    roles = []
+    for role in supported_roles():
+        selected, scope = select_offers(role, jobs, labelled)
+        demand = []
+        if selected:
+            demand = tools.analyze_market(tools.extract_job_skills(selected), total_jobs=len(selected))["skill_demand"]
+        roles.append({"name": role, "field": scope["category"], "offers": len(selected),
+                      "specific": not scope["note"], "skills": [row["skill"] for row in demand[:3]], "demand": demand})
+    return {"total_offers": len(jobs), "hub": hub, "hub_fields": presence[hub] if hub else 0,
+            "fields": fields, "roles": roles}
+
+
+@app.get("/api/network")
+def network():
+    """Skill map: one line per job field, and the roles they lead to."""
+    return _network()
 
 
 @app.api_route("/api/{path:path}", methods=["GET", "POST"], include_in_schema=False)

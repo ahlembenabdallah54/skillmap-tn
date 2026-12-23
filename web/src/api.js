@@ -1,18 +1,19 @@
 // Calls to the Python API. Errors carry a message that can be shown to the user.
-async function call(path, body) {
+async function call(path, body, method = body ? "POST" : "GET") {
   let response;
   try {
-    response = await fetch(`/api${path}`, body && {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body && { "Content-Type": "application/json" },
+      body: body && JSON.stringify(body),
     });
   } catch {
     throw new Error("The server does not answer. Check that \"python -m src.api\" is still running.");
   }
+  if (response.status === 204) return null;
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(typeof data.detail === "string" ? data.detail : "The server refused this request. Check your profile.");
+    throw new Error(typeof data.detail === "string" ? data.detail : "The server refused this request. Check what you typed.");
   }
   return data;
 }
@@ -21,4 +22,22 @@ export const getOptions = () => call("/options");
 export const understand = (text) => call("/understand", { text });
 export const analyze = (profile) => call("/analyses", profile);
 export const updatePlan = (id, kept, approved) => call(`/analyses/${id}/plan`, { kept, approved });
+export const getNetwork = () => call("/network");
 export const getMarket = (category) => call(`/market?category=${encodeURIComponent(category)}`);
+
+export const saveRoute = (id, kept) => call(`/analyses/${id}/save`, { kept, approved: true });
+
+export const getMe = () => call("/me");
+export const createAccount = (username, password) => call("/account", { username, password });
+export const logIn = (username, password) => call("/session", { username, password });
+export const logOut = () => call("/session", undefined, "DELETE");
+export const changePassword = (current, next) => call("/me/password", { current, new: next }, "PUT");
+export const deleteAccount = (password) => call("/me/delete", { password });
+export const getRoutes = () => call("/me/routes");
+export const setLearned = (id, skills) => call(`/me/routes/${id}/learned`, { skills }, "PUT");
+export const deleteRoute = (id) => call(`/me/routes/${id}`, undefined, "DELETE");
+
+export const getOverview = () => call("/admin/overview");
+export const getUsers = () => call("/admin/users");
+export const setActive = (id, active) => call(`/admin/users/${id}/active`, { active }, "PUT");
+export const resetPassword = (id) => call(`/admin/users/${id}/password`, undefined, "POST");

@@ -3,9 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Compare your skills with real job offers in Tunisia and plan what to learn." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230B4DA2'/><path d='M8 23V12a3 3 0 0 1 3-3h10' fill='none' stroke='white' stroke-width='4'/><circle cx='22' cy='9' r='4.5' fill='%23FFC629'/></svg>" />
+    <meta name="description" content="Compare your skills with real job offers in Tunisia and follow your route to an IT job." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230B1020'/><path d='M7 22h5l7-10h2' fill='none' stroke='%234F8CFF' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/><circle cx='23.5' cy='12' r='4.5' fill='%2343D9A3'/></svg>" />
     <title>SKILLMAP TN</title>
+    <script>
+      // Before the first paint: the theme saved on this device, else the one of the system
+      (function () {
+        var theme;
+        try { theme = localStorage.getItem("skillmap-theme"); } catch (e) { /* storage refused */ }
+        if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
