@@ -66,6 +66,7 @@ Run the tests with `python -m pytest tests -q`.
 ## Data
 
 The application uses the first available source: the SQLite database, then the exported CSV files,
+then `data/processed/combined_jobs.csv` (725 offers, shared by the team outside Git),
 then the 560 labelled offers stored in Git. The page always shows which one is used.
 To collect or import offers, see [`src/data_engineering/README.md`](src/data_engineering/README.md).
 

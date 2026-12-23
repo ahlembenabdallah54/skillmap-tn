@@ -51,12 +51,16 @@ logger = logging.getLogger(__name__)
 DATA_SOURCES = {
     "database": "Job offers collected by the Data Engineering module (SQLite database).",
     "csv": "Job offers exported by the Data Engineering module (cleaned CSV file).",
+    "combined": "Real offers merged from the labelled sample and two exports of the team. Part of the sample "
+                "was selected on purpose to train the classifier, so the percentages do not represent the "
+                "whole market.",
     "sample": "Labelled sample of real offers stored in Git. Part of it was selected on purpose to "
               "train the classifier, so the percentages do not represent the whole market.",
     "mock": "MOCK DATA for development only. These are not real job offers.",
 }
 
-CSV_FILES = (PROCESSED_FILE, PROCESSED_FILE.with_name("classified_jobs.csv"))
+COMBINED_FILE = PROCESSED_FILE.with_name("combined_jobs.csv")
+CSV_FILES = (PROCESSED_FILE, PROCESSED_FILE.with_name("classified_jobs.csv"), COMBINED_FILE)
 SAMPLE_FILES = (ANNOTATED_DIR / "labels.csv", ANNOTATED_DIR / "test_labels.csv")
 
 # Too broad to be a learning goal ("Intelligence artificielle", "Data Science"...)
@@ -81,14 +85,14 @@ def _read_csv(path):
 
 
 def _load_real_jobs():
-    """First non-empty source: database, exported CSV files, labelled sample."""
+    """First non-empty source: database, exported CSV files, merged file, labelled sample."""
     try:
         jobs, source = real_get_job_data(), "database"
     except FileNotFoundError:
         jobs, source = [], ""
     for path in CSV_FILES:
         if not jobs:
-            jobs, source = _read_csv(path), "csv"
+            jobs, source = _read_csv(path), "combined" if path.name == COMBINED_FILE.name else "csv"
     if not jobs:
         jobs, source = [job for path in SAMPLE_FILES for job in _read_csv(path)], "sample"
 
