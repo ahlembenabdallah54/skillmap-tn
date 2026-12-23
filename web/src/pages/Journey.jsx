@@ -2,7 +2,8 @@ import { useState } from "react";
 import { achievementsOf, plural, progressOf } from "../journey.js";
 import { colourOf, islandOf, planetOf } from "../world.js";
 import Icon from "../components/Icon.jsx";
-import Kimo from "../components/Kimo.jsx";
+import Mappy from "../mappy/MappyCharacter.jsx";
+import MappyDock from "../mappy/MappySpeechBubble.jsx";
 
 const day = (date) => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
@@ -40,16 +41,18 @@ function SavedRoute({ route, onOpen, onRemove }) {
 export default function Journey({ user, options, routes, setShown, removeRoute }) {
   const achievements = achievementsOf(routes, options.skill_types);
   const learned = [...new Set(routes.flatMap((route) => route.learned))];
+  const best = routes.map((route) => ({ route, ...progressOf(route.roadmap, route.learned, route.hours_per_week) }));
+  const active = best.find((item) => item.current) ?? best[0];
   const open = (id) => { setShown(id); window.location.hash = "map"; };
 
   if (!routes.length) {
     return (
       <main className="page waiting" tabIndex={-1}>
-        <Kimo pose="curious" size={15}>
+        <Mappy pose="curious" size={15}>
           <h1>Your log is still blank, {user.username}</h1>
           <p>Approve a route on the map and it will appear here, with your progress.</p>
           <a className="button" href="#scanner">Open the Skill Scanner</a>
-        </Kimo>
+        </Mappy>
       </main>
     );
   }
@@ -58,6 +61,13 @@ export default function Journey({ user, options, routes, setShown, removeRoute }
     <main className="page journey-page" tabIndex={-1}>
       <h1>My Journey</h1>
       <p className="lead">{learned.length ? `${plural(learned.length, "skill")} learned on ${plural(routes.length, "route")}.` : "Your first station is waiting."}</p>
+      <MappyDock mood={!active.current ? "celebrate" : learned.length ? "encourage" : "welcome"}
+        title={!active.current ? `You made it to ${active.route.role}, ${user.username}!` : learned.length ? `${plural(active.learned, "station")} behind you, ${user.username}.` : `Ready for your first station, ${user.username}?`}
+        actions={active.current && <button type="button" className="button small" onClick={() => open(active.route.id)}>Continue my journey<Icon name="go" /></button>}>
+        <p>{!active.current ? "Every skill of this route is learned. Another career could be your next adventure."
+          : learned.length ? `${active.current.skill} comes next on the way to ${active.route.role}. ${plural(active.weeksLeft, "week")} of study left.`
+            : `${active.current.skill} opens the way to ${active.route.role}. One step is enough to begin.`}</p>
+      </MappyDock>
       <section>
         <h2>My routes</h2>
         <ul>{routes.map((route) => <SavedRoute key={route.id} route={route} onOpen={() => open(route.id)} onRemove={() => removeRoute(route.id)} />)}</ul>

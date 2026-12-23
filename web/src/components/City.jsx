@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { openPage } from "../access.js";
 import { cityOf } from "../world.js";
 import Icon from "./Icon.jsx";
-import Kimo from "./Kimo.jsx";
+import Mappy from "../mappy/MappyCharacter.jsx";
+import { useMappy } from "../mappy/MappyContext.jsx";
 
 /** The building of each profession. The numbers and the skills come from the offers. */
 const ADDRESS = {
@@ -26,10 +27,11 @@ export const radarLink = (role) => `#radar/${encodeURIComponent(role)}`;
 
 /**
  * Floating city in 3D. Each building opens a profession in the Career Radar, the school opens `school`.
- * school: { title, text, href }; messages: what KIMO says, one at a time.
- * onAsk: reserved for an assistant. When it is given, a click on KIMO calls it instead of showing a message.
+ * school: { title, text, href }; messages: what Mappy says, one at a time.
+ * onAsk: reserved for an assistant. When it is given, a click on Mappy calls it instead of showing a message.
  */
 export default function City({ theme, roles, school, messages, onAsk }) {
+  const { quiet, setQuiet } = useMappy();
   const canvas = useRef(null);
   const city = useRef(null);
   const nodes = useRef({});
@@ -45,7 +47,7 @@ export default function City({ theme, roles, school, messages, onAsk }) {
   ];
   const door = doors.find((item) => item.id === active) ?? doors[0];
   const live = useRef({});
-  live.current = { doors, active, messages, onAsk };
+  live.current = { doors, active, messages, onAsk, quiet };
 
   const speak = () => setSaid((current) => ({ index: (current.index + 1) % live.current.messages.length, shown: true }));
 
@@ -60,8 +62,11 @@ export default function City({ theme, roles, school, messages, onAsk }) {
         if (pointer !== "mouse" && live.current.active !== id) setActive(id);
         else openPage(target.href);
       },
-      kimo: (pressed) => (pressed && live.current.onAsk ? live.current.onAsk() : speak()),
-      frame: ({ marks, kimo, width, height }) => {
+      mappy: (pressed) => {
+        if (pressed && live.current.onAsk) live.current.onAsk();
+        else if (pressed || !live.current.quiet) speak();
+      },
+      frame: ({ marks, mappy, width, height }) => {
         const { card, line, bubble } = nodes.current;
         marks.forEach(([id, x, y]) => {
           const mark = nodes.current[id];
@@ -75,7 +80,7 @@ export default function City({ theme, roles, school, messages, onAsk }) {
           const bend = Math.abs(edge - x) > 50 ? `L${edge + (right ? -26 : 26)} ${middle}` : "";
           line.setAttribute("d", `M${x} ${y}${bend}L${edge} ${middle}`);
         });
-        if (bubble) bubble.style.transform = `translate(${Math.max(4, Math.min(kimo[0] - 40, width - 260))}px, calc(${kimo[1]}px - 100%))`;
+        if (bubble) bubble.style.transform = `translate(${Math.max(4, Math.min(mappy[0] - 40, width - 260))}px, calc(${mappy[1]}px - 100%))`;
       },
     };
     let watch;
@@ -84,7 +89,7 @@ export default function City({ theme, roles, school, messages, onAsk }) {
     import("../scene/city.js").then(({ createCity }) => {
       if (gone) return;
       city.current = createCity(canvas.current, { dark: document.documentElement.dataset.theme === "dark", still: calm(), light: modest(),
-        onHover: act.hover, onPick: act.pick, onKimo: act.kimo, onFrame: act.frame });
+        onHover: act.hover, onPick: act.pick, onMappy: act.mappy, onFrame: act.frame });
       city.current.setActive(live.current.active);
       watch = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; follow(); });
       watch.observe(canvas.current);
@@ -102,9 +107,15 @@ export default function City({ theme, roles, school, messages, onAsk }) {
 
   useEffect(() => { city.current?.setDark(theme === "dark"); }, [theme, state]);
   useEffect(() => { city.current?.setActive(active); }, [active, state, roles]);
+  // He introduces himself once, when the city is there
+  useEffect(() => {
+    if (state !== "ready" || live.current.quiet) return undefined;
+    const timer = setTimeout(speak, 900);
+    return () => clearTimeout(timer);
+  }, [state]);
   useEffect(() => {
     if (!said.shown) return;
-    const timer = setTimeout(() => setSaid((current) => ({ ...current, shown: false })), 6000);
+    const timer = setTimeout(() => setSaid((current) => ({ ...current, shown: false })), 7000);
     return () => clearTimeout(timer);
   }, [said]);
 
@@ -120,7 +131,7 @@ export default function City({ theme, roles, school, messages, onAsk }) {
     return (
       <div className="stage flat">
         <img src={cityOf(theme)} alt="" width="1700" height="1056" />
-        <Kimo pose="welcome" size={11} bubble="top">{messages[0]}</Kimo>
+        <Mappy pose="welcome" size={11} bubble="top">{messages[0]}</Mappy>
         {card}
       </div>
     );
@@ -140,9 +151,13 @@ export default function City({ theme, roles, school, messages, onAsk }) {
           ))}
         </ul>
         <div className="says" ref={(node) => { nodes.current.bubble = node; }} aria-live="polite">
-          {said.shown && <p className="speech">{messages[said.index]}</p>}
+          {said.shown && (
+            <p className="speech">{messages[said.index % messages.length]}
+              <button type="button" className="hush" title={quiet ? "Let Mappy speak" : "Mute Mappy"} aria-label={quiet ? "Let Mappy speak" : "Mute Mappy"}
+                onClick={() => { setQuiet(!quiet); if (!quiet) setSaid((now) => ({ ...now, shown: false })); }}><Icon name={quiet ? "bell" : "mute"} /></button></p>
+          )}
         </div>
-        <button type="button" className="ask" onClick={() => (onAsk ? onAsk() : speak())}>Ask KIMO</button>
+        <button type="button" className="ask" onClick={() => (onAsk ? onAsk() : speak())}>Ask Mappy</button>
       </div>
       {card}
     </div>

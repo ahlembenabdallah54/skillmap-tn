@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from src.agents import llm, tools
 from src.agents.graph import run_analysis
+from src.agents.learning_catalog import CATALOG
 from src.agents.nodes import LIMITS, plan_for
 from src.agents.roles import ROLES, select_offers, supported_roles
 from src.api import accounts
@@ -93,6 +94,7 @@ def options():
         "skills": sorted((s["name"] for s in load_taxonomy()["skills"]), key=str.casefold),
         "categories": IT_CATEGORIES,
         "skill_types": {s["name"]: s["category"] for s in load_taxonomy()["skills"]},   # choice of the island
+        "skill_notes": {name: entry[2] for name, entry in CATALOG.items()},             # what a skill consists of
         "llm": llm.is_configured(),
     }
 

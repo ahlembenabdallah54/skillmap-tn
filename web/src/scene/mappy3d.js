@@ -1,4 +1,4 @@
-// KIMO in real time: the same body as the Blender model (web/art/kimo.py), with eyes that move.
+// Mappy in real time: the same body as the Blender model (web/art/mappy.py), with eyes that move.
 import * as THREE from "three";
 import { at, ball, cylinder, merge, paint, ring, softBlock, tube } from "./kit.js";
 
@@ -6,8 +6,8 @@ const WHITE = "#f7f8ff", LAVENDER = "#b7a4ff", BLUE = "#4f8cff", GLASS = "#0d153
 // Surface of the visor: the face is slightly round
 const onFace = (x, z, lift = 0) => at(x, -1.07 - lift + 0.34 * x * x + 0.3 * z * z, z);
 
-/** Neutral light for KIMO, so that he stays white in a blue night. */
-export function lightKimo(scene) {
+/** Neutral light for Mappy, so that he stays white in a blue night. */
+export function lightMappy(scene) {
   const lamp = new THREE.DirectionalLight("#fff3e6", 2.1);
   lamp.position.set(-4, 5, 7);
   const side = new THREE.DirectionalLight("#8fb4ff", 1.6);
@@ -16,7 +16,7 @@ export function lightKimo(scene) {
 }
 
 /** city: keep one hand up, as on the home page. */
-export function createKimo({ city = false } = {}) {
+export function createMappy({ city = false } = {}) {
   const coat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 });
   const light = (colour, power) => new THREE.MeshBasicMaterial({ color: new THREE.Color(colour).multiplyScalar(power) });
   const [mint, eyeLight, ringLight] = [light(MINT, 1.7), light(LIGHT, 1.5), light("#5fc8ff", 1.8)];
@@ -112,22 +112,25 @@ export function createKimo({ city = false } = {}) {
     cover: [at(1.2, -0.95, 0.02), at(0.36, -1.32, 0.9)],
     cheer: [at(1.3, -0.1, 0.2), at(1.42, -0.2, 1.25)],
     low: [at(0.98, -0.2, -0.72), at(0.74, -0.5, -1.14)],
+    point: [at(1.3, -0.35, -0.3), at(1.86, -0.62, 0.02)],
+    chin: [at(1.12, -0.85, -0.55), at(0.5, -1.18, -0.02)],
   };
   const [right, left] = [arm(1), arm(-1)];
 
-  let nextBlink = 2, wave = 1, smile = 2.4, mood = "idle", since = 0, settled = false;
+  let nextBlink = 2, wave = 1, smile = 2.4, mood = "idle", since = 0, settled = false, aim = 1;
   const look = new THREE.Vector2();
   const goal = new THREE.Vector2();
   return {
     root,
     greet() { wave = 1; smile = 2.4; },
-    /** idle, shy (hands on the eyes), sad or cheer. */
-    setMood(next) {
+    /** idle, hello (waves until the next mood), explain, think, shy (hands on the eyes), sad or cheer. side: 1 right, -1 left. */
+    setMood(next, side = 1) {
+      aim = side;
       if (next === mood) return;
       mood = next;
       since = 0;
     },
-    /** pointer: where to look, seen from KIMO, from -1 to 1. A long delta goes straight to the pose. */
+    /** pointer: where to look, seen from Mappy, from -1 to 1. A long delta goes straight to the pose. */
     update(time, delta, pointer) {
       since += delta;
       const still = delta >= 1;
@@ -137,6 +140,8 @@ export function createKimo({ city = false } = {}) {
       if (mood === "sad") goal.set(still ? 0 : Math.sin(since * 13) * 0.55 * Math.max(0, 1 - since / 0.9), -0.9);
       if (mood === "shy") goal.set(0.12, -0.12);
       if (mood === "cheer") goal.set(0, 0.5);
+      if (mood === "explain") goal.set(aim * 0.75, -0.05);
+      if (mood === "think") goal.set(0.45, 0.85);
       look.lerp(goal, still ? 1 : Math.min(1, delta * (mood === "sad" ? 16 : 6)));
       const jump = mood === "cheer" && !still ? Math.abs(Math.sin(since * 7)) * 0.26 : 0;
       body.position.y = (still ? 0 : Math.sin(time * 1.5) * 0.07) + jump;
@@ -146,7 +151,7 @@ export function createKimo({ city = false } = {}) {
       if (time > nextBlink + 0.16) nextBlink = time + 2.4 + Math.random() * 3.5;
       const blinking = time > nextBlink ? Math.max(0.08, Math.abs(1 - (time - nextBlink) / 0.08)) : 1;
       if (!still) smile = Math.max(0, smile - delta);
-      happy.visible = mood === "cheer" || (mood === "idle" && smile > 0);
+      happy.visible = mood === "cheer" || mood === "hello" || (mood === "idle" && smile > 0);
       open.forEach((eye) => {
         eye.visible = !happy.visible;
         eye.position.copy(onFace(eye.userData.home + look.x * 0.12, 0.02 + look.y * 0.09));
@@ -158,12 +163,13 @@ export function createKimo({ city = false } = {}) {
       // A hello from time to time, not all the time
       wave = Math.max(0, wave - delta / 3.2);
       if (!wave && Math.floor(time) % 14 === 0 && time > 5) wave = 1;
-      const pose = { idle: "rest", shy: "cover", sad: "low", cheer: "cheer" }[mood];
-      const hello = mood === "idle" && (wave > 0 || still || city);
-      const swing = still ? 0 : mood === "cheer" ? Math.sin(since * 12) * 0.12 : hello ? Math.sin(time * 7) * 0.24 * Math.sin(wave * Math.PI) : 0;
+      const pose = { shy: "cover", sad: "low", cheer: "cheer" }[mood] ?? "rest";
+      const hello = mood === "hello" || (mood === "idle" && (wave > 0 || still || city));
+      const swing = still ? 0 : mood === "cheer" ? Math.sin(since * 12) * 0.12 : mood === "hello" ? Math.sin(time * 8) * 0.22 : hello ? Math.sin(time * 7) * 0.24 * Math.sin(wave * Math.PI) : 0;
       const grip = mood === "shy" ? 1.3 : 1;
-      right.reach(POSES[hello ? "hello" : pose], speed, swing, grip);
-      left.reach(POSES[pose], speed, mood === "cheer" ? -swing : 0, grip);
+      const special = mood === "explain" ? "point" : mood === "think" ? "chin" : null;
+      right.reach(POSES[special && aim > 0 ? special : hello ? "hello" : pose], speed, swing, grip);
+      left.reach(POSES[special && aim < 0 ? special : pose], speed, mood === "cheer" ? -swing : 0, grip);
     },
   };
 }

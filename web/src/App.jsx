@@ -5,7 +5,9 @@ import { useTheme } from "./theme.js";
 import { achievementsOf } from "./journey.js";
 import Header from "./components/Header.jsx";
 import Icon from "./components/Icon.jsx";
-import Kimo from "./components/Kimo.jsx";
+import Mappy from "./mappy/MappyCharacter.jsx";
+import { MappyProvider } from "./mappy/MappyContext.jsx";
+import MappyLive from "./mappy/MappyLive.jsx";
 import LogoutDialog from "./components/LogoutDialog.jsx";
 import { LockedPage, UnlockDialog } from "./components/Unlock.jsx";
 import Account from "./pages/Account.jsx";
@@ -154,10 +156,11 @@ export default function App() {
   const scan = useCallback(async (asking) => {
     const mine = visit.current;
     const result = await api.analyze({ role: asking.role, skills: asking.skills, hours_per_week: asking.hours });
-    if (mine !== visit.current) return;
+    if (mine !== visit.current) return null;
     setAnalysis(result);
     setPlan({ roadmap: result.roadmap, report: result.report, approved: false });
     setShown("proposal");
+    return result;
   }, []);
 
   async function save(kept) {
@@ -218,8 +221,11 @@ export default function App() {
     try { localStorage.removeItem("skillmap-seen"); } catch { /* storage refused */ }
   }
 
-  async function logOut() {
+  /** onClosed: the session is closed on the server, Mappy says goodbye before the page changes. */
+  async function logOut(onClosed) {
     await api.logOut();
+    visit.current += 1;                                 // answers still on their way are ignored from now on
+    await onClosed();
     forget();
     window.location.hash = "home";
     setToast("You've been logged out successfully. See you soon!");
@@ -262,12 +268,12 @@ export default function App() {
     scan, changePlan, save, toggleLearned, removeRoute };
 
   return (
-    <>
+    <MappyProvider user={user}>
       <a className="skip" href="#content" onClick={(e) => { e.preventDefault(); document.querySelector("main")?.focus(); }}>Skip to the content</a>
       <Header page={page} user={user} ready={ready} theme={theme} onTheme={toggleTheme} onLeave={() => setLeaving(true)} notices={noticesOf(user, proposal, routes, courses)} />
       {error && (
         <div className="page">
-          <Kimo pose="concerned" size={9}><p role="alert">{error}</p></Kimo>
+          <Mappy pose="concerned" size={9}><p role="alert">{error}</p></Mappy>
         </div>
       )}
       {options && ready ? (
@@ -285,17 +291,17 @@ export default function App() {
           {page === "locked" && <LockedPage page={asked.name} />}
           {page === "forbidden" && (
             <main className="page waiting" tabIndex={-1}>
-              <Kimo pose="concerned" size={14}>
+              <Mappy pose="concerned" size={14}>
                 <h1>This page is not for your account</h1>
                 <p>You are logged in as {user.username}, and this page is for {{ admin: "administrators", faculty: "faculty members" }[asked.name] ?? "students"}.</p>
                 <a className="button" href={`#${homeOf(user.role)}`}>Go to my page</a>
-              </Kimo>
+              </Mappy>
             </main>
           )}
           {page === "faculty" && <Faculty network={network} options={options} />}
           {page === "admin" && <Admin user={user} network={network} />}
         </>
-      ) : !error && <main className="page waiting"><Kimo pose="loading" size={12}><p role="status">Opening the Skillverse…</p></Kimo></main>}
+      ) : !error && <main className="page waiting"><Mappy pose="loading" size={12}><p role="status">Opening the Skillverse…</p></Mappy></main>}
       {page !== "login" && page !== "register" && <footer className="page">
         <strong>SKILLMAP TN. Beyond Your Skills.</strong>
         <p>A student project, Master 2 Data Science. It shows trends in the offers we collected, not the whole Tunisian
@@ -308,7 +314,7 @@ export default function App() {
       </div>
       {cheer && (
         <div className="cheer" role="status">
-          <Kimo pose="celebrating" size={8} />
+          <MappyLive mood="celebrate" size={7.5} />
           <div>
             <strong>{cheer.next ? `${cheer.skill} is yours.` : `You reached ${cheer.role}.`}</strong>
             <p>{cheer.next ? `Next station: ${cheer.next}.` : "Every skill of this route is learned."}</p>
@@ -317,6 +323,6 @@ export default function App() {
           <button type="button" className="round" aria-label="Close" onClick={() => setCheer(null)}>×</button>
         </div>
       )}
-    </>
+    </MappyProvider>
   );
 }

@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { understand } from "../api.js";
 import { plural, withArticle } from "../journey.js";
 import { colourOf, planetOf } from "../world.js";
-import Kimo from "../components/Kimo.jsx";
+import Mappy from "../mappy/MappyCharacter.jsx";
+import MappyLive from "../mappy/MappyLive.jsx";
 import SkillPicker from "../components/SkillPicker.jsx";
 
 function Diagnosis({ analysis, declared }) {
@@ -50,7 +51,7 @@ function Diagnosis({ analysis, declared }) {
 
       {roadmap.length > 0 && (
         <div className="onward">
-          <Kimo pose="guiding" size={10}>I drew a route of {plural(roadmap.length, "station")} and {plural(roadmap.at(-1).end_week, "week")}. You decide what stays on it.</Kimo>
+          <Mappy pose="guiding" size={10}>I drew a route of {plural(roadmap.length, "station")} and {plural(roadmap.at(-1).end_week, "week")}. You decide what stays on it.</Mappy>
           <a className="button" href="#map">Open my route on the map</a>
         </div>
       )}
@@ -89,10 +90,10 @@ export default function Scanner({ options, profile, setProfile, proposal, scan }
       const found = await understand(sentence);
       set({ skills: found.skills, ...(found.role && { role: found.role }) });
       setMessage(found.role
-        ? { pose: "welcome", text: "I filled in your profile. Check it, and remove any skill you do not have." }
-        : { pose: "curious", text: "I do not know this role yet. Choose the closest one in the list." });
+        ? { mood: "encourage", text: "I filled in your profile. Check it, and remove any skill you do not have." }
+        : { mood: "think", text: "I do not know this role yet. Choose the closest one in the list." });
     } catch (e) {
-      setMessage({ pose: "concerned", text: e.message, failed: true });
+      setMessage({ mood: "sorry", text: e.message, failed: true });
     }
     setBusy("");
   }
@@ -102,17 +103,21 @@ export default function Scanner({ options, profile, setProfile, proposal, scan }
     setBusy("scanning");
     setMessage(null);
     try {
-      await scan(profile);
+      const found = await scan(profile);
       setScanned(profile.skills);
+      if (found) {
+        const [first] = found.missing;
+        setMessage({ mood: first ? "explain" : "celebrate", text: `You have ${found.matched.length} of the ${found.demand.length} main skills.${first ? ` ${first} is the most requested one you miss.` : ""}` });
+      }
       requestAnimationFrame(() => result.current?.focus());
     } catch (e) {
-      setMessage({ pose: "concerned", text: e.message, failed: true });
+      setMessage({ mood: "sorry", text: e.message, failed: true });
     }
     setBusy("");
   }
 
-  const pose = busy === "scanning" ? "loading" : message?.pose ?? "analyzing";
-  const says = busy === "scanning" ? "The agents are reading the offers for your role…"
+  const mood = busy ? "think" : message?.mood ?? (profile.skills.length ? "encourage" : "welcome");
+  const says = busy === "scanning" ? "Three agents are at work: they read the offers, compare your skills, then draw your route…"
     : busy === "reading" ? "Reading your sentence…"
       : message?.text ?? (profile.skills.length ? `${plural(profile.skills.length, "skill")} ready to scan.` : "Tell me what you already know.");
 
@@ -145,7 +150,7 @@ export default function Scanner({ options, profile, setProfile, proposal, scan }
         </div>
         <div className={`booth ${busy ? "working" : ""}`}>
           <div className="beam" aria-hidden="true" />
-          <Kimo pose={pose} size={19} bubble="top"><p role={message?.failed ? "alert" : "status"}>{says}</p></Kimo>
+          <div className="booth-guide"><p className="speech" role={message?.failed ? "alert" : "status"}>{says}</p><MappyLive mood={mood} side={-1} size={20} /></div>
         </div>
       </div>
       {proposal && <div ref={result} tabIndex={-1}><Diagnosis key={proposal.analysis.id} analysis={proposal.analysis} declared={scanned} /></div>}

@@ -3,7 +3,7 @@ import { getMarket } from "../api.js";
 import { colourOf } from "../world.js";
 import CareerRadar from "../components/CareerRadar.jsx";
 import Demand from "../components/Demand.jsx";
-import Kimo from "../components/Kimo.jsx";
+import Mappy from "../mappy/MappyCharacter.jsx";
 import SkillNetwork from "../components/SkillNetwork.jsx";
 
 /** Job Intelligence: what the offers ask for, by field or by profession. */
@@ -16,8 +16,8 @@ export default function Radar({ network, options, profile, focus }) {
 
   useEffect(() => { getMarket("").then(setMarket).catch((e) => setError(e.message)); }, []);
 
-  if (error) return <main className="page" tabIndex={-1}><Kimo pose="concerned" size={11}><p role="alert">{error}</p></Kimo></main>;
-  if (!market || !network) return <main className="page waiting" tabIndex={-1}><Kimo pose="loading" size={12}><p role="status">Reading the job offers…</p></Kimo></main>;
+  if (error) return <main className="page" tabIndex={-1}><Mappy pose="concerned" size={11}><p role="alert">{error}</p></Mappy></main>;
+  if (!market || !network) return <main className="page waiting" tabIndex={-1}><Mappy pose="loading" size={12}><p role="status">Reading the job offers…</p></Mappy></main>;
 
   const [kind, name] = [view.split(":")[0], view.slice(view.indexOf(":") + 1)];
   const role = kind === "role" ? network.roles.find((item) => item.name === name) : null;
@@ -37,9 +37,9 @@ export default function Radar({ network, options, profile, focus }) {
           <p className="lead">{network.total_offers} real offers analyzed, {market.selected_offers} of them for IT jobs.
             See which skills they ask for, by field or by profession.</p>
         </div>
-        <Kimo pose="analyzing" size={11} bubble="left">
+        <Mappy pose="analyzing" size={11} bubble="left">
           {chosen && <><strong>{chosen.skill}</strong>: {chosen.offers} of {chosen.total} offers.</>}
-        </Kimo>
+        </Mappy>
       </header>
 
       <div className="filters">
@@ -71,7 +71,7 @@ export default function Radar({ network, options, profile, focus }) {
             <Demand rows={rows} known={profile.skills} other={other} selected={chosen.skill} onSelect={setSelected} />
           </section>
         </div>
-      ) : <Kimo pose="curious" size={10}>There are not enough offers in this field.</Kimo>}
+      ) : <Mappy pose="curious" size={10}>There are not enough offers in this field.</Mappy>}
 
       <section>
         <h2>How the fields connect</h2>

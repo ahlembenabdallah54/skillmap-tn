@@ -176,8 +176,8 @@ footer p { max-width: 72ch; }
 .modal .modal-card { max-height: calc(100dvh - 1.6rem); overflow-y: auto; }
 .modal-card > h2, .modal-card > h1 { font-size: 1.65rem; padding-inline: 2rem; }
 .modal-card > p { color: var(--soft); max-width: 36ch; }
-.modal-card > .kimo, .unlock-figure { order: -1; margin-bottom: -.2rem; }
-.modal-card .kimo > img { animation: hover 1.7s ease-in-out infinite alternate; }
+.modal-card > .mappy, .modal-card > .mappy-live, .unlock-figure { order: -1; margin-bottom: -.2rem; }
+.modal-card .mappy > img { animation: hover 1.7s ease-in-out infinite alternate; }
 .modal-close { position: absolute; top: .9rem; right: .9rem; width: 2.4rem; height: 2.4rem; }
 .modal-actions { display: grid; gap: .7rem; width: 100%; margin-top: .5rem; }
 .modal-actions .quiet { justify-self: center; color: var(--soft); }

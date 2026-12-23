@@ -1,9 +1,9 @@
-// The scene of the login pages: KIMO in front of a small piece of the city. He reacts to the form.
+// The scene of the login pages: Mappy in front of a small piece of the city. He reacts to the form.
 import * as THREE from "three";
 import { at, ball, box, dice, glowTexture, merge, paint, ring } from "./kit.js";
 import { BUILDINGS, building, DAY, drawWindows, HUES, island, NIGHT, treeShape } from "./city.js";
 import { createGlow } from "./glow.js";
-import { createKimo, lightKimo } from "./kimo3d.js";
+import { createMappy, lightMappy } from "./mappy3d.js";
 
 const TOWN = [
   { ...BUILDINGS.find((plan) => plan.look === "tower"), x: 0.95, y: 0.95, w: 0.74, h: 3.05 },
@@ -28,9 +28,9 @@ export function createGate(canvas, { dark, still = false, light = false, compact
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 60);
   const stage = new THREE.Group();
   world.add(stage);
-  const kimo = createKimo();
-  front.add(kimo.root);
-  lightKimo(front);
+  const mappy = createMappy();
+  front.add(mappy.root);
+  lightMappy(front);
   let town = null;
 
   function build(theme) {
@@ -52,7 +52,7 @@ export function createGate(canvas, { dark, still = false, light = false, compact
     add(isle.lip, matte);
     add(isle.rock, facets, false);
     add(isle.edge, shine(HUES.cyan, theme.edge * 0.8), false);
-    // Round platform of KIMO, like a metro stop
+    // Round platform of Mappy, like a metro stop
     add(paint(new THREE.CylinderGeometry(0.98, 1.06, 0.1, 64).translate(0, 0.05, 1.02), theme.foot, theme.path), solid);
     add(ring(0, -1.02, 0.1, 0.98, 0.022, 96), shine(HUES.mint, theme === NIGHT ? 1.7 : 1), false);
     add(ring(0, -1.02, 0.105, 0.66, 0.01, 96), shine(HUES.cyan, theme.edge * 0.6), false);
@@ -123,7 +123,7 @@ export function createGate(canvas, { dark, still = false, light = false, compact
   const pointer = new THREE.Vector2();
   const spot = new THREE.Vector2();
   const face = new THREE.Vector3();
-  let target = null;                                // element that KIMO looks at, instead of the pointer
+  let target = null;                                // element that Mappy looks at, instead of the pointer
   let [width, height, ratio, time] = [0, 0, light ? 1 : Math.min(window.devicePixelRatio || 1, 1.75), 0];
 
   function draw(delta) {
@@ -133,9 +133,9 @@ export function createGate(canvas, { dark, still = false, light = false, compact
     stage.rotation.set(-pointer.y * 0.03, pointer.x * 0.09, 0);
     const float = still ? 0 : Math.sin(time * 0.7) * 0.06;
     stage.position.y = float;
-    kimo.root.position.set(pointer.x * 0.05, (compact ? 1.02 : 1.26) + float, 1.3);
+    mappy.root.position.set(pointer.x * 0.05, (compact ? 1.02 : 1.26) + float, 1.3);
 
-    face.copy(kimo.root.position).setY(kimo.root.position.y + 0.6).project(camera);
+    face.copy(mappy.root.position).setY(mappy.root.position.y + 0.6).project(camera);
     const frame = canvas.getBoundingClientRect();
     const [x, y] = [frame.left + ((face.x + 1) / 2) * width, frame.top + ((1 - face.y) / 2) * height];
     let [tx, ty] = [((wanted.x + 1) / 2) * window.innerWidth, ((1 - wanted.y) / 2) * window.innerHeight];
@@ -144,7 +144,7 @@ export function createGate(canvas, { dark, still = false, light = false, compact
       [tx, ty] = [goal.left + goal.width * target.along, goal.top + goal.height / 2];
     }
     spot.set(THREE.MathUtils.clamp((tx - x) / 420, -1, 1), THREE.MathUtils.clamp((y - ty) / 320, -1, 1));
-    kimo.update(time, still ? 1 : delta || 0.0001, spot);
+    mappy.update(time, still ? 1 : delta || 0.0001, spot);
     if (delta && Math.random() < delta * 2) {
       const i = Math.floor(Math.random() * town.windows.length);
       town.setWindow(i, town.windows[i].lit ? Math.random() < 0.35 : Math.random() < 0.85);
@@ -195,7 +195,7 @@ export function createGate(canvas, { dark, still = false, light = false, compact
     }
   }
 
-  kimo.root.scale.setScalar(compact ? 0.74 : 0.84);
+  mappy.root.scale.setScalar(compact ? 0.74 : 0.84);
   town = build(dark ? NIGHT : DAY);
   const watch = new ResizeObserver(resize);
   watch.observe(canvas.parentElement);
@@ -216,7 +216,7 @@ export function createGate(canvas, { dark, still = false, light = false, compact
       draw(0);
     },
     setMood(mood) {
-      kimo.setMood(mood);
+      mappy.setMood(mood);
       if (still) draw(0);
     },
     /** Element to look at, and how far along it, from 0 to 1. null: follow the pointer. */

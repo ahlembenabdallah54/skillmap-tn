@@ -19,7 +19,7 @@ def mouth(kind,face):
     if kind=='o': ring(P(0,-.27),.055,.022,g,rot=(math.pi/2,0,0),parent=face)
     if kind=='grin': tube([P(dx,-.29+.12*(dx/.19)**2) for dx in [i*.19/4 for i in range(-4,5)]],.036,g,parent=face)
     if kind=='flat': tube([P(-.08,-.27),P(0,-.245),P(.08,-.27)],.026,g,parent=face)
-def kimo(eyes=('open','open'),smile='smile',head=(0,0,0),body=(0,0,0),L=((-.75,0,-.05),(-1.2,-.1,-.4),(-1.05,-.35,-.75)),R=((.75,0,-.05),(1.2,-.1,-.4),(1.05,-.35,-.75)),point=None,loc=(0,0,0),scale=1,rot=(0,0,0)):
+def mappy(eyes=('open','open'),smile='smile',head=(0,0,0),body=(0,0,0),L=((-.75,0,-.05),(-1.2,-.1,-.4),(-1.05,-.35,-.75)),R=((.75,0,-.05),(1.2,-.1,-.4),(1.05,-.35,-.75)),point=None,loc=(0,0,0),scale=1,rot=(0,0,0)):
     W=mat('#F7F8FF',.28,coat=.6); LAV=mat('#B7A4FF',.35,coat=.5); BL=mat(BLUE,.3,coat=.6); GL=mat('#101a38',.22,coat=.35); MT=mat(MINT,.3,emit=3.2)
     root=empty(loc,rot,scale); b=empty((0,0,0),body,parent=root)
     # body: a rounded gumdrop with a lavender belly band and a route badge

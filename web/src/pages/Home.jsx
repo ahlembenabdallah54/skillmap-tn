@@ -49,12 +49,13 @@ export default function Home({ courses, theme, user, options, network, profile, 
       : { title: "Skill match", text: "Tell us what you know to see it.", href: "#scanner", action: "Scan my skills" };
   }
 
-  const messages = [
-    network && `I've analyzed ${network.total_offers} job offers for you!`,
-    teacher ? "Let's discover which skills your students need."
-      : next ? `Your next station is ${next.skill}. Shall we go?` : "Choose a building: each one is a profession.",
-    network?.hub && `${network.hub} is a main skill of ${network.hub_fields === network.fields.length ? "every IT field" : `${network.hub_fields} IT fields`}.`,
-  ].filter(Boolean);
+  // What Mappy says: he introduces the platform to a visitor, and welcomes a user who comes back
+  const offers = network && `I've analyzed ${network.total_offers} job offers for you!`;
+  const messages = (!user ? ["Hey! I'm Mappy, your career tour guide.", offers, "Choose a building: each one is a profession."]
+    : teacher ? [`Good to see you, ${user.username}!`, offers, "Let's discover which skills your students need."]
+      : user.role === "admin" ? [`Good to see you, ${user.username}!`, offers]
+        : [`Good to see you, ${user.username}!`,
+          route ? (next ? `Your next station is ${next.skill}. Shall we go?` : `You made it to ${route.role}!`) : "Let's discover your starting point!", offers]).filter(Boolean);
   const action = teacher ? { label: "Analyze my courses", href: "#faculty" }
     : roadmap ? { label: "Continue my journey", run: carryOn } : { label: "Scan my skills", href: "#scanner" };
 

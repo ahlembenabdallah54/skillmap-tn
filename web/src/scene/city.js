@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { at, ball, box, cylinder, dice, glowTexture, merge, paint, ring, tube } from "./kit.js";
 import { createGlow } from "./glow.js";
-import { createKimo, lightKimo } from "./kimo3d.js";
+import { createMappy, lightMappy } from "./mappy3d.js";
 
 // x, y: place; w, d, h: size; look: shape of the building; light: colour of its edges
 export const BUILDINGS = [
@@ -255,7 +255,7 @@ export function drawWindows(windows, theme, random) {
   return { panes, frames, setWindow };
 }
 
-export function createCity(canvas, { dark, still = false, light = false, onHover, onPick, onKimo, onFrame }) {
+export function createCity(canvas, { dark, still = false, light = false, onHover, onPick, onMappy, onFrame }) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: "high-performance" });
   renderer.setClearColor(0x000000, 0);
   renderer.autoClear = false;
@@ -270,11 +270,11 @@ export function createCity(canvas, { dark, still = false, light = false, onHover
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 60);
   const stage = new THREE.Group();                  // turns a little with the pointer
   world.add(stage);
-  const kimo = createKimo({ city: true });
-  kimo.root.scale.setScalar(0.47);
+  const mappy = createMappy({ city: true });
+  mappy.root.scale.setScalar(0.47);
   const front = new THREE.Scene();
-  front.add(kimo.root);
-  lightKimo(front);
+  front.add(mappy.root);
+  lightMappy(front);
   let city = null;
 
   function build(theme) {
@@ -475,7 +475,7 @@ export function createCity(canvas, { dark, still = false, light = false, onHover
     const box = canvas.getBoundingClientRect();
     spot.set(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2);
     ray.setFromCamera(spot, camera);
-    if (ray.intersectObject(kimo.root, true).length) return "kimo";
+    if (ray.intersectObject(mappy.root, true).length) return "mappy";
     return ray.intersectObjects(city.towers.map((tower) => tower.area))[0]?.object.userData.id ?? null;
   }
   const move = (event) => {
@@ -488,13 +488,13 @@ export function createCity(canvas, { dark, still = false, light = false, onHover
     if (id === hovered) return;
     hovered = id;
     canvas.style.cursor = id ? "pointer" : "";
-    if (id === "kimo") { kimo.greet(); onKimo?.(false); }
-    onHover?.(id === "kimo" ? null : id);
+    if (id === "mappy") { mappy.greet(); onMappy?.(false); }
+    onHover?.(id === "mappy" ? null : id);
   };
   const leave = () => { hovered = null; canvas.style.cursor = ""; onHover?.(null); };
   const press = (event) => {
     const id = under(event);
-    if (id === "kimo") { kimo.greet(); onKimo?.(true); } else if (id) onPick?.(id, event.pointerType || "mouse");
+    if (id === "mappy") { mappy.greet(); onMappy?.(true); } else if (id) onPick?.(id, event.pointerType || "mouse");
   };
   window.addEventListener("pointermove", move, { passive: true });
   canvas.addEventListener("pointermove", enter);
@@ -518,13 +518,13 @@ export function createCity(canvas, { dark, still = false, light = false, onHover
     camera.lookAt(0, 1.12, 0);
     camera.updateProjectionMatrix();
     const narrow = camera.aspect < 1.25;
-    kimo.root.position.copy(at(narrow ? -3.2 : -3.42, -3.0, narrow ? -0.35 : 0.1));
+    mappy.root.position.copy(at(narrow ? -3.2 : -3.42, -3.0, narrow ? -0.35 : 0.1));
     draw(0);
   }
 
   // ------------------------------------------------------------------ one image
   const place = new THREE.Vector3();
-  const kimoTop = new THREE.Vector3();
+  const mappyTop = new THREE.Vector3();
   const project = (point) => {
     place.copy(point).project(camera);
     return [((place.x + 1) / 2) * width, ((1 - place.y) / 2) * height];
@@ -563,16 +563,16 @@ export function createCity(canvas, { dark, still = false, light = false, onHover
       city.under.material.opacity = (city.theme === NIGHT ? 0.5 : 0.16) * (1 + 0.14 * Math.sin(time * 0.7));
       city.warm.forEach((lamp, i) => { lamp.intensity = 2.6 * city.theme.lamps * (1 + 0.1 * Math.sin(time * 1.3 + i * 2)); });
     }
-    const [kx, ky] = project(kimoTop.copy(kimo.root.position).add(new THREE.Vector3(0, 0.35, 0)));
+    const [kx, ky] = project(mappyTop.copy(mappy.root.position).add(new THREE.Vector3(0, 0.35, 0)));
     const box = canvas.getBoundingClientRect();
     const [px, py] = [((wanted.x + 1) / 2) * window.innerWidth - box.left - kx, ((1 - wanted.y) / 2) * window.innerHeight - box.top - ky];
     spot.set(THREE.MathUtils.clamp(px / 420, -1, 1), THREE.MathUtils.clamp(-py / 320, -1, 1));
-    kimo.update(time, still ? 1 : delta || 0.0001, spot);
+    mappy.update(time, still ? 1 : delta || 0.0001, spot);
     glow.render([world, front], camera);
     stage.updateMatrixWorld();
     onFrame?.({
-      marks: BUILDINGS.filter((plan) => plan.id).map((plan) => [plan.id, ...project(stage.localToWorld(kimoTop.copy(at(plan.x, plan.y - plan.w * 0.3, plan.h * (plan.look === "round" ? 1.07 : 0.93)))))]),
-      kimo: project(kimoTop.copy(kimo.root.position).add(new THREE.Vector3(0.05, 1.28, 0))),
+      marks: BUILDINGS.filter((plan) => plan.id).map((plan) => [plan.id, ...project(stage.localToWorld(mappyTop.copy(at(plan.x, plan.y - plan.w * 0.3, plan.h * (plan.look === "round" ? 1.07 : 0.93)))))]),
+      mappy: project(mappyTop.copy(mappy.root.position).add(new THREE.Vector3(0.05, 1.28, 0))),
       width, height,
     });
   }

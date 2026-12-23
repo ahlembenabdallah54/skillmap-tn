@@ -1,4 +1,4 @@
-/* The Skillverse: sky, KIMO, map, radar. */
+/* The Skillverse: sky, Mappy, map, radar. */
 .sky { background: linear-gradient(170deg, var(--sky-1), var(--sky-2) 55%, var(--bg)); }
 [data-theme="dark"] .sky, [data-theme="dark"] .sky-map, .galaxy {
   --star: radial-gradient(circle, rgb(255 255 255 / .75) 0 .6px, transparent 1.5px);
@@ -8,10 +8,10 @@
 }
 [data-theme="dark"] .sky { --under: linear-gradient(170deg, var(--sky-1), var(--sky-2) 55%, var(--bg)); }
 
-/* ---------------------------------------------------------------- KIMO */
-.kimo { position: relative; display: flex; align-items: center; gap: 1rem; }
-.kimo > img { width: auto; height: var(--kimo); flex: none; }
-.kimo-loading > img { animation: hover 1.5s ease-in-out infinite alternate; }
+/* ---------------------------------------------------------------- Mappy */
+.mappy { position: relative; display: flex; align-items: center; gap: 1rem; }
+.mappy > img { width: auto; height: var(--mappy); flex: none; }
+.mappy-loading > img { animation: hover 1.5s ease-in-out infinite alternate; }
 @keyframes hover { from { transform: translateY(-4px); } to { transform: translateY(6px); } }
 .speech { position: relative; max-width: 25rem; padding: .8rem 1.1rem; border-radius: 16px; background: var(--surface); box-shadow: var(--lift); font-weight: 560; }
 [data-theme="dark"] .speech, [data-theme="dark"] .speech::before { background: var(--raised); }
@@ -124,3 +124,137 @@
 @keyframes lay { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes ride { 0% { offset-distance: 0%; opacity: 0; } 12%, 85% { opacity: 1; } 100% { offset-distance: 97%; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .network .train { display: none; } }
+
+/* ---------------------------------------------------------------- Mappy beside a page */
+.mappy-live { position: relative; width: calc(var(--mappy) * 1.06); height: var(--mappy); flex: none; }
+.mappy-live canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.mappy-live.ready canvas { opacity: 1; }
+.mappy-live > .mappy { justify-content: center; height: 100%; }
+.dots { position: absolute; top: 4%; right: -2%; display: flex; gap: 5px; padding: .4rem .55rem; border-radius: 99px; background: var(--raised); }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: dot 1s ease-in-out infinite alternate; }
+.dots i:nth-child(2) { animation-delay: .25s; }
+.dots i:nth-child(3) { animation-delay: .5s; }
+@keyframes dot { from { opacity: .3; transform: translateY(2px); } to { opacity: 1; transform: translateY(-3px); } }
+.sparkles { position: absolute; left: 50%; top: 42%; }
+.sparkles i { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 3px; background: var(--mint); transform: rotate(var(--turn)) translateY(0); opacity: 0; animation: sparkle 1.3s var(--late) ease-out 2; }
+.sparkles i:nth-child(3n) { background: var(--violet); }
+.sparkles i:nth-child(3n + 1) { background: var(--amber); border-radius: 50%; }
+@keyframes sparkle { 15% { opacity: 1; } to { transform: rotate(var(--turn)) translateY(calc(var(--mappy) * -.62)) rotate(160deg); opacity: 0; } }
+
+.mappy-dock { display: flex; align-items: center; gap: .6rem; margin-top: 1.4rem !important; animation: dock .35s cubic-bezier(.2, 1.1, .4, 1); }
+@keyframes dock { from { opacity: 0; transform: translateY(8px); } }
+.dock-bubble { position: relative; flex: 1; min-width: 0; max-width: 62rem; padding: .95rem 3.6rem 1rem 1.25rem; border-radius: 20px; background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%), color-mix(in srgb, var(--surface) 78%, transparent); backdrop-filter: blur(10px); box-shadow: var(--lift), inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent); }
+.dock-bubble::before { content: ""; position: absolute; left: -7px; top: 50%; width: 14px; height: 14px; margin-top: -7px; transform: rotate(45deg); border-radius: 3px; background: color-mix(in srgb, var(--surface) 90%, var(--accent)); }
+.dock-close { position: absolute; top: .7rem; right: .7rem; width: 2.2rem; height: 2.2rem; background: none; }
+.dock-title { display: block; font-size: 1.12rem; font-weight: 740; line-height: 1.35; }
+.dock-bubble p { max-width: 78ch; }
+.dock-bubble p + p { margin-top: .3rem; }
+.dock-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; margin-top: .7rem; }
+.dock-actions .button { font-size: .96rem; }
+.mappy-call { display: inline-flex; align-items: center; gap: .55rem; margin-top: 1.2rem; padding: .35rem 1rem .35rem .4rem; border: 0; border-radius: 99px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); font-weight: 660; }
+.mappy-call:hover { background: var(--raised); }
+.mappy-face { width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--raised) url("../assets/mappy-welcome.webp") 42% 26% / 150% no-repeat; }
+.tour-steps { display: flex; gap: 5px; margin-right: .3rem; }
+.tour-steps i { width: 18px; height: 6px; border-radius: 3px; background: var(--edge); }
+.tour-steps .on { background: var(--mint); }
+.coach-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .8rem; }
+.coach-actions .chip, .line-chooser .chip { min-height: 2.5rem; padding-inline: .85rem; font-size: .93rem; color: var(--text); text-decoration: none; cursor: pointer; }
+.coach-actions .chip:hover, .line-chooser .chip:hover { background: var(--edge); }
+.coach-actions .chip[aria-pressed="true"] { background: var(--button); color: #fff; }
+.coach-actions .icon { width: 1.05rem; stroke: currentColor; }
+.roles { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .5rem; }
+.roles .chip { color: var(--text); text-decoration: none; font-size: .92rem; cursor: pointer; }
+.roles .chip:hover { background: var(--edge); }
+.roles small { margin-left: .3rem; color: var(--soft); font-weight: 550; }
+.matches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .15rem 2.4rem; margin: .4rem 0; }
+.matches li { display: grid; grid-template-columns: 14.5rem minmax(3rem, 1fr) minmax(4.4rem, auto); align-items: center; gap: .7rem; font-size: .94rem; }
+.matches .quiet { justify-self: start; text-align: left; padding: .3rem 0; }
+.matches .track { height: 9px; background: var(--edge); }
+.matches .track span { background: var(--mint); }
+.goal { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; margin-top: .6rem; }
+.goal select { min-width: 17rem; }
+.goal p { flex-basis: 100%; color: var(--soft); }
+.after-map { margin-top: 1.2rem; }
+.starting-point { display: grid; justify-items: center; gap: .8rem; max-width: 34rem; text-align: center; }
+.starting-point > p { color: var(--soft); font-size: 1.1rem; }
+
+/* ---------------------------------------------------------------- the map that everybody can explore */
+:root { --gold: #e0a100; --known: #12a67c; --shared: #8b5cf6; --picked: #2f6bff; --gap: #8d99b8; }
+:root[data-theme="dark"] { --gold: #ffc53d; --known: #50e3c2; --shared: #b18cff; --picked: #4d8bff; --gap: #76839f; }
+.line-chooser { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.2rem; }
+.line-chooser .chip::before { content: ""; width: .8rem; height: .8rem; border-radius: 50%; background: var(--line); }
+.line-chooser .chip[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--line); }
+.explorer-grid { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1.5rem; align-items: start; margin-top: 1rem; }
+.explorer-page .small { margin-top: 1.2rem; }
+.career-map { overflow-y: hidden; }
+.explore .stop-on .touch { fill: transparent; stroke: none; }
+.explore .rail { stroke-dasharray: none; animation: none; }
+.explore [role="button"] { cursor: pointer; outline: none; }
+.explore [role="button"]:focus-visible .dot-stop, .explore .hub:focus-visible circle, .explore .end:focus-visible rect { stroke: var(--accent); stroke-width: 6; }
+.explore .stop-on:hover .dot-stop { stroke-width: 7; }
+.explore .stop-on:hover text { fill: var(--text); }
+.explore text { stroke: var(--sky-1); }
+.explore .end text { stroke: none; }
+.explore .stop-on .shared-ring { fill: none; stroke: var(--shared); stroke-width: 4; }
+.explore .missing .dot-stop { fill: var(--gap); }
+.explore .next .dot-stop { fill: var(--gold); }
+.explore .known .dot-stop, .explore .hub.known circle { fill: var(--known); }
+.explore .here .dot-stop { fill: var(--picked); stroke: #fff; }
+.explore .here text { font-weight: 820; }
+.explore .link { fill: none; stroke: var(--shared); stroke-width: 4; stroke-dasharray: 1 10; stroke-linecap: round; animation: page-in .5s; }
+.light-trail { fill: none; stroke: var(--mint); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: .9; filter: drop-shadow(0 0 7px var(--mint)); pointer-events: none; }
+.explorer { pointer-events: none; }
+.explorer image { animation: hover 1.6s ease-in-out infinite alternate; }
+.legend-stations { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; padding: .7rem .6rem 0; font-size: .9rem; font-weight: 600; }
+.legend-stations li { display: flex; align-items: center; gap: .45rem; }
+.legend-stations li::before { content: ""; width: .95rem; height: .95rem; border-radius: 50%; background: var(--tone); }
+.legend-stations .known { --tone: var(--known); }
+.legend-stations .next { --tone: var(--gold); }
+.legend-stations .missing { --tone: var(--gap); }
+.legend-stations .selected { --tone: var(--picked); }
+.legend-stations .shared::before { background: none; border: 3.5px solid var(--shared); }
+.explorer-page .place-card { margin: 0; padding: 1.4rem 1.5rem 1.5rem; border-radius: 24px; background: var(--surface); box-shadow: var(--lift); }
+.place-card header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.place-card header p, .ways span { color: var(--soft); }
+.place-card header img { width: 6.5rem; margin: -.6rem 0; }
+.place-card h3 { margin-top: 1rem; font-size: 1.02rem; }
+.place-card .ways li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .8rem; margin-top: .35rem; font-size: .95rem; }
+.ways li[style]::before { content: ""; width: .7rem; height: .7rem; border-radius: 50%; background: var(--line); }
+.ways li[style] > :first-child { margin-right: auto; }
+.ways .quiet { padding: .15rem 0; }
+.ways a { display: inline-flex; align-items: center; gap: .2rem; font-weight: 640; }
+.ways a .icon { width: .95rem; }
+.map-switch { width: fit-content; margin-bottom: 1.1rem; }
+
+/* Colours of the stations of a personal route */
+.metro .station.completed .stop-mark, .milestones .completed .stop-mark { border-color: var(--known); background: var(--known); color: #06221a; }
+.metro .station.current .stop-mark, .milestones .current .stop-mark { border-color: var(--gold); background: var(--gold); color: #2b1d00; }
+.metro .station.upcoming .stop-mark { border-color: var(--gap); }
+.metro .station[aria-pressed="true"] .stop-mark { border-color: var(--picked); background: var(--picked); color: #fff; }
+.metro .station[aria-pressed="true"] .plate { background: #2b5fe0; color: #fff; }
+.metro .station.shared .stop-mark { box-shadow: 0 0 0 4px var(--shared); }
+.rail.next { stroke: var(--gold); }
+.traveller .moving > img { animation: hover .35s ease-in-out infinite alternate; }
+.booth-guide { position: relative; z-index: 1; display: grid; justify-items: center; gap: .5rem; margin-bottom: -1.2rem; }
+.booth-guide .speech { max-width: 22rem; text-align: center; }
+.booth-guide .speech::before { left: calc(50% - 8px); bottom: -6px; }
+.hush { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; margin: -.3rem -.5rem -.4rem .2rem; vertical-align: middle; border: 0; border-radius: 50%; background: none; color: var(--soft); pointer-events: auto; }
+.hush:hover { background: var(--edge); color: var(--text); }
+.hush .icon { width: 1.05rem; }
+
+@media (max-width: 1180px) { .explorer-grid { grid-template-columns: minmax(0, 1fr); } .matches { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .mappy-dock { align-items: start; gap: .2rem; }
+  .mappy-dock .mappy-live { --mappy: 4.9rem !important; margin-left: -.4rem; }
+  .mappy-dock .mappy-live > .mappy { --mappy: 4.4rem !important; }
+  .dock-bubble { padding: .8rem 2.9rem .9rem .95rem; }
+  .dock-bubble::before { top: 2.2rem; }
+  .dock-close { top: .4rem; right: .4rem; }
+  .line-chooser, .coach-actions { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .4rem; }
+  .line-chooser .chip, .coach-actions .chip { flex: none; }
+  .coach-actions { margin-right: -2.2rem; }
+  .coach-actions .chip, .goal, .goal label { max-width: 100%; }
+  .matches li { grid-template-columns: minmax(0, 1fr) auto; }
+  .matches .track { display: none; }
+  .goal select { min-width: 0; }
+}

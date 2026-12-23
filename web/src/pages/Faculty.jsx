@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getFaculty, getMarket, setTaught } from "../api.js";
 import { plural } from "../journey.js";
 import { colourOf, islandOf } from "../world.js";
-import Kimo from "../components/Kimo.jsx";
+import Mappy from "../mappy/MappyCharacter.jsx";
 
 const SUGGESTIONS = 4;
 
@@ -19,8 +19,8 @@ export default function Faculty({ network, options }) {
       .catch((e) => setError(e.message));
   }, []);
 
-  if (error && !data) return <main className="page" tabIndex={-1}><Kimo pose="concerned" size={11}><p role="alert">{error}</p></Kimo></main>;
-  if (!data || !network) return <main className="page waiting" tabIndex={-1}><Kimo pose="loading" size={12}><p role="status">Reading the internship offers…</p></Kimo></main>;
+  if (error && !data) return <main className="page" tabIndex={-1}><Mappy pose="concerned" size={11}><p role="alert">{error}</p></Mappy></main>;
+  if (!data || !network) return <main className="page waiting" tabIndex={-1}><Mappy pose="loading" size={12}><p role="status">Reading the internship offers…</p></Mappy></main>;
 
   const { taught, group } = data;
   const source = field ? network.fields.find((item) => item.name === field) : { demand: market.demand, offers: market.selected_offers };

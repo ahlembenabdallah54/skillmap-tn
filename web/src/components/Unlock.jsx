@@ -1,13 +1,13 @@
 import { PROMPTS } from "../access.js";
 import Icon from "./Icon.jsx";
-import Kimo from "./Kimo.jsx";
+import MappyLive from "../mappy/MappyLive.jsx";
 import Modal from "./Modal.jsx";
 
 function Offer({ page, children }) {
   const { icon, text, benefits, staff } = PROMPTS[page];
   return (
     <>
-      <div className="unlock-figure"><Kimo pose="guiding" size={8.5} /><span className="unlock-icon"><Icon name={icon} /><Icon name="lock" /></span></div>
+      <div className="unlock-figure"><MappyLive mood="explain" size={8.5} /><span className="unlock-icon"><Icon name={icon} /><Icon name="lock" /></span></div>
       <p>{text}</p>
       <ul className="benefits">{benefits.map((item) => <li key={item}><Icon name="check" />{item}</li>)}</ul>
       <div className="modal-actions">

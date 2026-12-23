@@ -54,8 +54,8 @@ to update `src/api/static`, then commit both folders.
 |---|---|
 | `src/App.jsx` | Shared state, navigation, calls that change a plan |
 | `src/pages/Home.jsx` | Overview: the 3D city, the market overview, the next step, the destinations |
-| `src/components/City.jsx` | The city in the page: building of each profession, card, messages of KIMO |
-| `src/scene/` | The 3D drawing: `city.js` (city, train, light), `gate.js` (login), `kimo3d.js` (KIMO and his moods), `glow.js` (soft light), `kit.js` (shapes) |
+| `src/components/City.jsx` | The city in the page: building of each profession, card, messages of Mappy |
+| `src/scene/` | The 3D drawing: `city.js` (city, train, light), `gate.js` (login), `mappy3d.js` (Mappy and his moods), `glow.js` (soft light), `kit.js` (shapes) |
 | `src/components/MarketOverview.jsx` | The four figures, with a period |
 | `src/components/Header.jsx`, `src/components/Dropdown.jsx` | Navigation, notifications, account menu |
 | `src/pages/Radar.jsx` | Career Radar: most requested skills, comparison of two roles, links between fields |
@@ -64,26 +64,43 @@ to update `src/api/static`, then commit both folders.
 | `src/pages/Journey.jsx` | My Journey: saved routes, learned skills, achievements |
 | `src/pages/Faculty.jsx` | Faculty: requested skills compared with the courses |
 | `src/access.js` | Who may open which page, and where to go after the login |
-| `src/pages/Enter.jsx`, `src/components/GateScene.jsx` | Login and registration, with KIMO who reacts to the form |
+| `src/pages/Enter.jsx`, `src/components/GateScene.jsx` | Login and registration, with Mappy who reacts to the form |
 | `src/components/Modal.jsx`, `Unlock.jsx`, `LogoutDialog.jsx` | Windows over the page |
 | `src/pages/Account.jsx`, `src/pages/Admin.jsx` | Account settings, administration |
-| `src/components/Kimo.jsx` | KIMO, with 8 poses |
-| `src/components/MetroMap.jsx` | Draws the metro line for any number of stations |
+| `src/mappy/` | Mappy, see below |
+| `src/components/MetroMap.jsx` | Draws the route of a student, for any number of stations |
+| `src/components/CareerExplorer.jsx`, `src/components/CareerMap.jsx` | The map of the fields that everybody can explore |
 | `src/world.js` | Which island for a skill, which planet and colour for a field |
 | `src/journey.js` | Progress, remaining weeks, achievements |
 | `src/theme.js` | Light and dark theme |
-| `src/styles/` | `base.css` (colours, forms), `world.css` (map, radar, KIMO), `pages.css` |
+| `src/styles/` | `base.css` (colours, forms), `world.css` (map, radar, Mappy), `pages.css` |
 | `src/api.js` | Calls to the Python API |
 | `art/` | Scripts that drew the images, see [`art/README.md`](art/README.md) |
 
-### Use KIMO in a page
+### Mappy
 
-```jsx
-<Kimo pose="guiding" size={9} bubble="right">Your next station is SQL.</Kimo>
-```
+One robot, three roles. The role comes from the user confirmed by the server (`src/mappy/MappyContext.jsx`), so a
+login or a logout changes it at once.
 
-`pose`: welcome, thinking, analyzing, guiding, celebrating, curious, concerned or loading. `size` is his height in rem.
-`bubble` is the side of the text: right, left or top.
+| Role | For | On the Skillverse Map |
+|---|---|---|
+| guide | Visitors | Free exploration of the fields, an optional tour, one invitation to register |
+| coach | Students | Their route, next skill, gaps, comparison of careers, change of destination |
+| staff | Faculty, administrators | The public map only, without tour or invitation |
+
+| File in `src/mappy/` | Role |
+|---|---|
+| `MappyContext.jsx` | Role, name, and "minimized" (the only thing kept on the computer) |
+| `animations.js` | One word for each mood: idle, welcome, travel, explain, encourage, think, celebrate, sorry, goodbye |
+| `MappyLive.jsx`, `MappyCharacter.jsx` | Mappy in 3D, or as an image when there is no 3D |
+| `MappySpeechBubble.jsx` | Mappy and his bubble, in their own place in the page |
+| `GuestTourGuide.jsx`, `PersonalCareerCoach.jsx` | What he does for a visitor and for a student |
+| `MetroPathAnimator.js` | Moves him along the rails, with a trail of light |
+| `dialogue.js` | His sentences: fixed rules on the figures of the API, no generated text |
+
+He says that a skill is known only when the student declared it or marked it as learned, never because its station was
+opened. The stations of the tour are chosen from the current offers. `src/network.js` places the lines and finds what
+the fields share.
 
 ### The 3D city
 
@@ -91,7 +108,7 @@ to update `src/api/static`, then commit both folders.
 - `ADDRESS` in `City.jsx` gives the building of each profession. Offers and skills come from `/api/network`.
 - It stops when it is off the screen, and draws less detail by itself on a slow computer.
 - Without 3D on the computer, the page shows the image of the city. With "reduce motion", nothing moves.
-- KIMO has no chat behind him. `City` accepts `onAsk` for a future assistant.
+- Mappy has no chat behind him. `City` accepts `onAsk` for a future assistant.
 
 ### The market overview
 

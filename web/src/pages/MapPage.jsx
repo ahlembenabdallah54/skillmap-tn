@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
-import { mayOpen } from "../access.js";
+import { openPage } from "../access.js";
 import { plural, progressOf } from "../journey.js";
 import { colourOf } from "../world.js";
-import Kimo from "../components/Kimo.jsx";
-import Demand from "../components/Demand.jsx";
+import Mappy from "../mappy/MappyCharacter.jsx";
+import CareerExplorer from "../components/CareerExplorer.jsx";
 import Icon from "../components/Icon.jsx";
+import Legend from "../components/Legend.jsx";
 import MetroMap from "../components/MetroMap.jsx";
 import MilestoneList from "../components/MilestoneList.jsx";
-import SkillNetwork from "../components/SkillNetwork.jsx";
 import StationPanel from "../components/StationPanel.jsx";
+import { useMappy } from "../mappy/MappyContext.jsx";
+import MappyLive from "../mappy/MappyLive.jsx";
+import PersonalCareerCoach from "../mappy/PersonalCareerCoach.jsx";
+import { isShared } from "../network.js";
 
 const small = () => window.matchMedia("(max-width: 1000px)").matches;
 
@@ -19,7 +23,9 @@ function download(text) {
 }
 
 /** One route on the map: the proposal of the agents, or a route saved in the account. */
-function Expedition({ route, saved, theme, user, options, world }) {
+function Expedition({ route, saved, theme, user, options, network, world }) {
+  const { mode } = useMappy();
+  const [compared, setCompared] = useState("");        // profession compared with the destination
   const { roadmap, learned } = route;
   const { current, ...progress } = progressOf(roadmap, learned, route.hours);
   const [view, setView] = useState(() => (window.matchMedia("(max-width: 700px)").matches ? "list" : "map"));
@@ -41,6 +47,13 @@ function Expedition({ route, saved, theme, user, options, world }) {
       setError(e.message);
     }
     setBusy(false);
+  }
+  // Purple rings: skills shared with the compared profession, else with another job field
+  const other = network.roles.find((item) => item.name === compared);
+  const sharedSkill = (skill) => (other ? other.demand.some((row) => row.skill === skill) : isShared(network, skill));
+  function changeDestination(role) {
+    world.setProfile((profile) => ({ ...profile, role, skills: route.mine }));
+    openPage("scanner");
   }
   const shared = { roadmap, learned, current, types: options.skill_types, selected, onSelect: setSelected };
 
@@ -81,18 +94,28 @@ function Expedition({ route, saved, theme, user, options, world }) {
         </div>
       )}
       {error && <p className="notice error" role="alert">{error}</p>}
+      {mode === "coach" && (
+        <PersonalCareerCoach route={route} saved={saved} current={current} network={network} options={options} busy={busy}
+          compared={compared} onCompare={setCompared} onSelect={setSelected} onDestination={changeDestination} />
+      )}
 
       <div className={`terrain ${step ? "with-panel" : ""}`}>
         <div className={view === "map" ? "sky-map" : ""}>
           {view === "map"
-            ? <MetroMap {...shared} role={route.role} field={route.field} known={route.known} theme={theme} />
+            ? <MetroMap {...shared} role={route.role} field={route.field} known={route.known} theme={theme} shared={sharedSkill} />
             : <MilestoneList {...shared} />}
+          <Legend personal shared={other && `Shared with ${other.name}`} />
         </div>
         {step && (
           <StationPanel {...shared} step={step} onClose={() => setSelected(null)}>
             {saved ? (
               <button type="button" className={learned.includes(step.skill) ? "button second" : "button"} disabled={busy}
-                onClick={() => attempt(() => world.toggleLearned(saved, step.skill))}>
+                onClick={() => attempt(async () => {
+                  const adding = !learned.includes(step.skill);
+                  await world.toggleLearned(saved, step.skill);
+                  const following = roadmap.find((item) => item !== step && !learned.includes(item.skill));
+                  if (adding && following && !small()) setSelected(following.skill);   // Mappy travels to the next station
+                })}>
                 {learned.includes(step.skill) ? "Mark as not learned" : "I learned this"}
               </button>
             ) : !approved && (
@@ -110,63 +133,71 @@ function Expedition({ route, saved, theme, user, options, world }) {
   );
 }
 
-/** Public map: the job fields and their main skills. Nothing personal. */
-function PublicMap({ network, user }) {
-  const [field, setField] = useState("");
-  const chosen = network?.fields.find((item) => item.name === field) ?? network?.fields[0];
-  if (!chosen) return <main className="page waiting" tabIndex={-1}><Kimo pose="loading" size={12}><p role="status">Reading the job offers…</p></Kimo></main>;
+/** The fields and their skills, for everybody. The colours are personal only after a scan. */
+function Careers({ title, lead, ...rest }) {
   return (
-    <main className="page" tabIndex={-1} style={{ "--line": colourOf(chosen.name) }}>
-      <h1>Skillverse Map</h1>
-      <p className="lead">Each line is a job field, each stop one of its main skills, read in real offers. Choose a line to see what it asks for.</p>
-      <section><div className="scroll"><SkillNetwork network={network} field={chosen.name} known={[]} onPick={setField} /></div></section>
-      <div className="syllabus">
-        <section>
-          <h2>{chosen.name}</h2>
-          <p>{plural(chosen.offers, "offer")} in this field.</p>
-          <Demand rows={chosen.demand} />
-        </section>
-        {!user && (
-          <section className="advice">
-            <h2>Draw your own route</h2>
-            <p>With an account, the agents compare your skills with these offers and draw your personal route, station by station.</p>
-            <a className="button" href="#scanner">Scan my skills<Icon name="go" /></a>
-          </section>
-        )}
+    <>
+      <h1>{title}</h1>
+      <p className="lead">{lead}</p>
+      <CareerExplorer {...rest} />
+    </>
+  );
+}
+
+/** A student without a scan: Mappy proposes to begin, or to look around first. */
+function StartingPoint({ onExplore }) {
+  return (
+    <main className="page waiting" tabIndex={-1}>
+      <div className="starting-point">
+        <MappyLive mood="welcome" size={15} />
+        <h1>Let's discover your starting point!</h1>
+        <p>Scan your skills first. The agents will draw your route from real offers, station by station.</p>
+        <div className="modal-actions pair-actions">
+          <a className="button" href="#scanner">Scan my skills<Icon name="go" /></a>
+          <button type="button" className="button second" onClick={onExplore}>Explore manually</button>
+        </div>
       </div>
-      <p className="small">The offers come from one source, and most of them are final-year internships. They do not represent the whole Tunisian job market.</p>
     </main>
   );
 }
 
 export default function MapPage(world) {
-  const { user, options, network, theme, proposal, routes, shown, setShown } = world;
+  const { user, options, network, theme, profile, proposal, routes, shown, setShown } = world;
   const saved = routes.find((route) => route.id === shown) ?? (proposal ? null : routes[0]);
   const showProposal = proposal && !saved;
 
   useEffect(() => { if (saved && shown !== saved.id) setShown(saved.id); }, [saved, shown, setShown]);
 
-  if (!mayOpen("scanner", user)) return <PublicMap network={network} user={user} />;
+  const { mode } = useMappy();
+  const [view, setView] = useState("route");           // "route" or "careers"
+  if (!network) return <main className="page waiting" tabIndex={-1}><Mappy pose="loading" size={12}><p role="status">Reading the job offers…</p></Mappy></main>;
+  const facts = "Each line is a job field, each stop one of its main skills, read in real offers.";
   if (!saved && !showProposal) {
+    if (mode === "coach" && view === "route") return <StartingPoint onExplore={() => setView("careers")} />;
     return (
-      <main className="page waiting" tabIndex={-1}>
-        <Kimo pose="curious" size={15}>
-          <h1>The map is still empty</h1>
-          <p>Scan your skills first. The agents will draw your route from real offers, station by station.</p>
-          <a className="button" href="#scanner">Open the Skill Scanner</a>
-        </Kimo>
+      <main className="page" tabIndex={-1}>
+        <Careers title="Skillverse Map" lead={facts} network={network} options={options} />
+        {mode === "coach" && <p className="after-map"><a className="button" href="#scanner">Scan my skills<Icon name="go" /></a></p>}
       </main>
     );
   }
 
   const route = saved
-    ? { role: saved.role, field: saved.category, hours: saved.hours_per_week, roadmap: saved.roadmap, learned: saved.learned, known: saved.declared.slice(0, 3) }
+    ? { role: saved.role, field: saved.category, hours: saved.hours_per_week, roadmap: saved.roadmap, learned: saved.learned, known: saved.declared.slice(0, 3),
+      mine: [...new Set([...saved.declared, ...saved.learned])] }
     : { role: proposal.analysis.role, field: proposal.analysis.scope.category, hours: proposal.analysis.hours_per_week,
-      roadmap: proposal.plan.roadmap, learned: [], known: proposal.analysis.matched.slice(0, 3) };
+      roadmap: proposal.plan.roadmap, learned: [], known: proposal.analysis.matched.slice(0, 3),
+      mine: [...new Set([...proposal.analysis.matched, ...profile.skills])] };
+  const next = progressOf(route.roadmap, route.learned, route.hours).current?.skill;
+  const stateOf = (skill) => (route.mine.includes(skill) ? "known" : skill === next ? "next" : "missing");
 
   return (
     <main className="page map-page" tabIndex={-1}>
-      {routes.length + (proposal ? 1 : 0) > 1 && (
+      <div className="switch map-switch" role="group" aria-label="Map shown">
+        <button type="button" aria-pressed={view === "route"} onClick={() => setView("route")}>My route</button>
+        <button type="button" aria-pressed={view === "careers"} onClick={() => setView("careers")}>All careers</button>
+      </div>
+      {view === "route" && routes.length + (proposal ? 1 : 0) > 1 && (
         <label className="chooser">Route shown
           <select value={saved ? saved.id : "proposal"} onChange={(e) => setShown(e.target.value === "proposal" ? "proposal" : Number(e.target.value))}>
             {proposal && <option value="proposal">New proposal: {proposal.analysis.role}</option>}
@@ -174,7 +205,9 @@ export default function MapPage(world) {
           </select>
         </label>
       )}
-      <Expedition key={saved ? saved.id : proposal.analysis.id} route={route} saved={saved} theme={theme} user={user} options={options} network={network} world={world} />
+      {view === "careers" ? (
+        <Careers title="All careers" lead={`${facts} The colours show what you know on the way to ${route.role}.`} network={network} options={options} stateOf={stateOf} role={route.role} />
+      ) : <Expedition key={saved ? saved.id : proposal.analysis.id} route={route} saved={saved} theme={theme} user={user} options={options} network={network} world={world} />}
     </main>
   );
 }

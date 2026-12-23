@@ -1,47 +1,15 @@
-import { colourOf, FIELD_ORDER } from "../world.js";
-
-const WIDTH = 900;
-const ROW = 112;
-const TOP = 56;
-const HUB_X = 60;
-const SIGN = { width: 156, x: 740 };
-const STOPS_END = 650;
-
-/** Long names are written on two lines. */
-function linesOf(name) {
-  const cut = name.length > 14 ? name.lastIndexOf(" ") : -1;
-  return cut > 0 ? [name.slice(0, cut), name.slice(cut + 1)] : [name];
-}
-
-/** Line from the hub: a 45 degree branch, then a horizontal run with the stops. */
-function lineOf(field, index, count, hub) {
-  const middle = TOP + ((count - 1) / 2) * ROW;
-  const y = TOP + index * ROW;
-  const turn = HUB_X + Math.abs(y - middle);
-  const bend = Math.sign(y - middle) * 16;
-  const path = y === middle
-    ? `M${HUB_X} ${y}H${SIGN.x + 20}`
-    : `M${HUB_X} ${middle}L${turn - 16} ${y - bend}Q${turn} ${y} ${turn + 24} ${y}H${SIGN.x + 20}`;
-
-  const start = Math.max(turn + 66, HUB_X + 112);
-  const skills = field.demand.filter((row) => row.skill !== hub).slice(0, start > 290 ? 4 : 5);
-  const gap = skills.length > 1 ? (STOPS_END - start) / (skills.length - 1) : 0;
-  return { path, y, stops: skills.map((row, i) => ({ skill: row.skill, x: start + i * gap, above: i % 2 === 0 })) };
-}
+import { HUB_X, layoutOf, linesOf, SIGN, WIDTH } from "../network.js";
+import { colourOf } from "../world.js";
 
 /**
  * Map of the most requested skills. `field` is the highlighted line and
  * `known` the skills to mark. With `onPick`, a line can be chosen with the mouse.
  */
 export default function SkillNetwork({ network, field, known = [], onPick }) {
-  const fields = [...network.fields].sort((a, b) => FIELD_ORDER.indexOf(a.name) - FIELD_ORDER.indexOf(b.name));
-  if (!fields.length) return null;
-  const height = TOP * 2 + (fields.length - 1) * ROW;
-  const middle = height / 2;
+  if (!network.fields.length) return null;
+  const { height, middle, lines: all } = layoutOf(network);
   // The highlighted line is drawn last, above the others
-  const lines = fields
-    .map((item, index) => ({ item, ...lineOf(item, index, fields.length, network.hub) }))
-    .sort((a, b) => (a.item.name === field) - (b.item.name === field));
+  const lines = [...all].sort((a, b) => (a.item.name === field) - (b.item.name === field));
   const chosen = lines.find((line) => line.item.name === field);
 
   return (

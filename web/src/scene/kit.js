@@ -1,4 +1,4 @@
-// Shapes shared by the city and KIMO. Same conventions as web/art: x right, y away from the viewer, z up.
+// Shapes shared by the city and Mappy. Same conventions as web/art: x right, y away from the viewer, z up.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -55,7 +55,7 @@ export function tube(points, r, { smooth = true, closed = false, steps = 60, sid
   return new THREE.TubeGeometry(curve, steps, r, sides, closed);
 }
 
-/** Rounded block between a ball and a box, as in the 3D model of KIMO. */
+/** Rounded block between a ball and a box, as in the 3D model of Mappy. */
 export function softBlock([x, y, z], [rx, ry, rz], power) {
   const g = new THREE.SphereGeometry(1, 48, 32);
   const { position } = g.attributes;

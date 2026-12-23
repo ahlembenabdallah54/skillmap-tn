@@ -41,6 +41,7 @@ def test_options():
     data = client.get("/api/options").json()
     assert "Data Analyst" in data["roles"] and "Python" in data["skills"] and data["llm"] is False
     assert set(data["skill_types"]) == set(data["skills"]) and data["skill_types"]["PyTorch"] == "ML & IA"
+    assert "SQL" in data["skill_notes"]["SQL"]
 
 
 def test_understand():

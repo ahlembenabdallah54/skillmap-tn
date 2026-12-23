@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createAccount, logIn } from "../api.js";
 import GateScene from "../components/GateScene.jsx";
 import Icon from "../components/Icon.jsx";
-import Kimo from "../components/Kimo.jsx";
+import Mappy from "../mappy/MappyCharacter.jsx";
 import Modal from "../components/Modal.jsx";
 
 const TEXTS = {
@@ -163,7 +163,7 @@ export default function Enter({ creating, wanted, theme, ended, onEnter }) {
 
       {helping && (
         <Modal title="Forgot your password?" onClose={() => setHelping(false)}>
-          <Kimo pose="guiding" size={8.5} />
+          <Mappy pose="guiding" size={8.5} />
           <p>We do not have your email, so we cannot send you a link. An administrator can help you:</p>
           <ol className="steps">
             <li>Ask an administrator of SkillMap TN for a temporary password, and give your username.</li>
