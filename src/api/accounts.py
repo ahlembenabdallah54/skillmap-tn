@@ -25,22 +25,43 @@ SESSION_SECONDS = 7 * 24 * 3600
 MAX_ROUTES = 10
 MIN_GROUP = 3                                       # no group figure below this number of students
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS users(
+USERS = """(
   id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, password TEXT NOT NULL,
-  role TEXT NOT NULL CHECK(role IN ('student', 'admin')), active INTEGER NOT NULL DEFAULT 1,
-  must_change INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+  role TEXT NOT NULL CHECK(role IN ('student', 'faculty', 'admin')), active INTEGER NOT NULL DEFAULT 1,
+  must_change INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)"""
+SCHEMA = f"""
+CREATE TABLE IF NOT EXISTS users{USERS};
 CREATE TABLE IF NOT EXISTS sessions(
   token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS routes(
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   role TEXT NOT NULL, category TEXT NOT NULL, hours_per_week INTEGER NOT NULL, offers INTEGER NOT NULL,
   declared TEXT NOT NULL, roadmap TEXT NOT NULL, learned TEXT NOT NULL DEFAULT '[]', approved_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS courses(
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, skills TEXT NOT NULL);
 """
 
 
 class AccountError(ValueError):
     """The request cannot be done; the message can be shown to the user."""
+
+
+def _accept_faculty(connection):
+    """Databases created before the faculty accounts refuse this role: copy their users to a new table."""
+    def outdated():
+        row = connection.execute("SELECT sql FROM sqlite_master WHERE name = 'users'").fetchone()
+        return row is not None and "'faculty'" not in row[0]
+
+    if outdated():
+        with connection:                            # everything or nothing
+            connection.execute("BEGIN IMMEDIATE")
+            if outdated():                          # another request may have done it meanwhile
+                connection.execute(f"CREATE TABLE users_new{USERS}")
+                connection.execute(
+                    "INSERT INTO users_new(id, username, password, role, active, must_change, created_at) "
+                    "SELECT id, username, password, role, active, must_change, created_at FROM users")
+                connection.execute("DROP TABLE users")
+                connection.execute("ALTER TABLE users_new RENAME TO users")
 
 
 @contextmanager
@@ -49,6 +70,7 @@ def _db():
     connection = sqlite3.connect(DB_FILE, timeout=10)
     connection.row_factory = sqlite3.Row
     try:
+        _accept_faculty(connection)                 # before the foreign keys, to keep sessions and routes
         connection.execute("PRAGMA foreign_keys = ON")
         connection.executescript(SCHEMA)
         with connection:
@@ -81,11 +103,11 @@ _NO_USER = hash_password(secrets.token_hex(16))
 
 
 # ------------------------------------------------------------------ users
-def create_user(username, password, role="student"):
+def create_user(username, password, role="student", temporary=False):
     try:
         with _db() as db:
-            return db.execute("INSERT INTO users(username, password, role, created_at) VALUES(?, ?, ?, ?)",
-                              (username, hash_password(password), role, _now())).lastrowid
+            return db.execute("INSERT INTO users(username, password, role, must_change, created_at) VALUES(?, ?, ?, ?, ?)",
+                              (username, hash_password(password), role, int(temporary), _now())).lastrowid
     except sqlite3.IntegrityError:
         raise AccountError("This username is already taken.") from None
 
@@ -194,8 +216,25 @@ def delete_route(user_id, route_id):
         return bool(db.execute("DELETE FROM routes WHERE id = ? AND user_id = ?", (route_id, user_id)).rowcount)
 
 
+# ------------------------------------------------------------------ faculty
+def courses_of(user_id):
+    """Skills that a faculty member marked as taught in their courses."""
+    with _db() as db:
+        row = db.execute("SELECT skills FROM courses WHERE user_id = ?", (user_id,)).fetchone()
+    return json.loads(row["skills"]) if row else []
+
+
+def set_courses(user_id, skills):
+    with _db() as db:
+        db.execute("INSERT OR REPLACE INTO courses VALUES(?, ?)", (user_id, json.dumps(skills)))
+
+
+# ------------------------------------------------------------------ group figures
 def group_figures():
-    """Totals over all the students, without any name. Hidden while the group is too small."""
+    """
+    Totals over all the students, without any name. Hidden while the group is too small,
+    and a role or a skill chosen by fewer than MIN_GROUP students is left out.
+    """
     with _db() as db:
         students = db.execute("SELECT COUNT(*) FROM users WHERE role = 'student'").fetchone()[0]
         rows = [_route(row) | {"owner": row["user_id"]} for row in db.execute(
@@ -213,6 +252,6 @@ def group_figures():
     planned = sum(len(row["roadmap"]) for row in rows)
     learned = sum(len(row["learned"]) for row in rows)
     return {**figures,
-            "roles": [{"name": name, "students": n} for name, n in roles.most_common()],
-            "to_learn": [{"name": name, "students": n} for name, n in skills.most_common(10)],
+            "roles": [{"name": name, "students": n} for name, n in roles.most_common() if n >= MIN_GROUP],
+            "to_learn": [{"name": name, "students": n} for name, n in skills.most_common(10) if n >= MIN_GROUP],
             "progress": round(learned / planned, 3) if planned else 0}

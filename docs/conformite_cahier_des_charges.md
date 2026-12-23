@@ -15,7 +15,7 @@
 | EF07 | Diagnostic de compétences | Fait | Pages Career advisor et Skill Scanner, `src/analysis/skill_gap.py` |
 | EF08 | Plan de progression | Fait | `src/agents/roadmap.py`, page Skillverse Map, plan approuvé par l'étudiant |
 | EF09 | Orchestrer le workflow | Fait | `src/agents/graph.py`, journal dans `logs/agent_calls.jsonl` |
-| EF10 | Vue université | Fait | Pages Market explorer et Administration, indicateurs agrégés seulement |
+| EF10 | Vue université | Fait | Pages Market explorer et Faculty, indicateurs agrégés seulement |
 | EF11 | Gérer erreurs et manque de données | Fait | Rôle non reconnu, données insuffisantes, modèle absent, LLM indisponible |
 
 ## Règles de contrôle des agents
@@ -35,7 +35,7 @@
 | Utilisateur | Accès |
 |---|---|
 | Étudiant | Compte personnel, routes enregistrées, progression, suppression du compte |
-| Université | Totaux agrégés dans l'administration, affichés à partir de 3 étudiants |
+| Université | Compte « Faculty » créé par un administrateur : compétences les plus demandées dans les offres de stage comparées aux cours, totaux des étudiants à partir de 3 étudiants par choix |
 | Équipe projet | Administration : comptes, modèle, évaluation, journal des agents. L'import du corpus reste dans Streamlit (Job monitor) |
 
 Données personnelles : un pseudonyme, un mot de passe protégé (scrypt) et les routes approuvées. Ni nom, ni email.

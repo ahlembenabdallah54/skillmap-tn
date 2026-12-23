@@ -70,6 +70,7 @@ Then open http://localhost:8000.
 | Skill Scanner | Student profile and diagnosis |
 | Skillverse Map | The roadmap as a metro line, approved by the student |
 | My Journey | Saved routes, learned skills, achievements |
+| Faculty | Most requested skills in the internship offers, compared with the courses |
 | Administration | Accounts, group totals, model and agent journal |
 
 To open the administration, first run

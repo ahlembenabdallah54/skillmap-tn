@@ -1,4 +1,4 @@
-"""SKILLMAP TN - Routes of the student space and of the administration."""
+"""SKILLMAP TN - Routes of the student space, of the faculty and of the administration."""
 
 import json
 import secrets
@@ -14,6 +14,7 @@ from src.agents import agent_tools
 from src.api import accounts
 from src.machine_learning.classifier import ModelNotFoundError, load_model
 from src.machine_learning.config import REPORT_DIR
+from src.nlp.skill_normalizer import normalize_skill
 
 COOKIE = "skillmap_session"
 MAX_FAILURES = 5
@@ -46,7 +47,11 @@ class PasswordConfirmation(BaseModel):
 
 
 class Learned(BaseModel):
-    skills: list[Annotated[str, StringConstraints(max_length=60)]] = Field(max_length=80)
+    skills: list[Annotated[str, StringConstraints(max_length=60)]] = Field(max_length=200)
+
+
+class NewFaculty(BaseModel):
+    username: Username
 
 
 class ActiveState(BaseModel):
@@ -80,9 +85,16 @@ def administrator(user: Annotated[dict, Depends(current_user)]):
     return user
 
 
+def faculty_member(user: Annotated[dict, Depends(current_user)]):
+    if user["role"] != "faculty":
+        raise HTTPException(403, "This page is for faculty members.")
+    return user
+
+
 SignedIn = Annotated[dict, Depends(signed_in)]
 User = Annotated[dict, Depends(current_user)]
 Admin = Annotated[dict, Depends(administrator)]
+Faculty = Annotated[dict, Depends(faculty_member)]
 
 
 # ------------------------------------------------------------------ repeated wrong passwords
@@ -200,6 +212,20 @@ def remove_route(route_id: int, user: User):
         raise HTTPException(404, "This route does not exist.")
 
 
+# ------------------------------------------------------------------ faculty
+@router.get("/faculty")
+def faculty(member: Faculty):
+    """Skills taught by this member and totals of the students. No student data."""
+    return {"taught": accounts.courses_of(member["id"]), "group": accounts.group_figures()}
+
+
+@router.put("/faculty/taught")
+def set_taught(taught: Learned, member: Faculty):
+    known = [normalize_skill(skill) for skill in taught.skills]
+    accounts.set_courses(member["id"], list(dict.fromkeys(skill for skill in known if skill)))
+    return {"taught": accounts.courses_of(member["id"])}
+
+
 # ------------------------------------------------------------------ administration
 def _journal(limit=10):
     if not agent_tools.JOURNAL.exists():
@@ -236,6 +262,17 @@ def overview(admin: Admin):
 @router.get("/admin/users")
 def users(admin: Admin):
     return accounts.list_users()
+
+
+@router.post("/admin/faculty", status_code=201)
+def add_faculty(member: NewFaculty, admin: Admin):
+    """Faculty account with a temporary password, shown once. Nobody can register as faculty."""
+    temporary = secrets.token_urlsafe(9)
+    try:
+        accounts.create_user(member.username, temporary, role="faculty", temporary=True)
+    except accounts.AccountError as error:
+        raise HTTPException(409, str(error)) from None
+    return {"temporary_password": temporary}
 
 
 def _other_account(user_id, admin):

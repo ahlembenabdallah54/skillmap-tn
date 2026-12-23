@@ -2,7 +2,7 @@ import { useState } from "react";
 import { changePassword, createAccount, deleteAccount, logIn } from "../api.js";
 import Kimo from "../components/Kimo.jsx";
 
-const home = (user) => { window.location.hash = user.role === "admin" ? "admin" : "journey"; };
+const home = (user) => { window.location.hash = user.role === "student" ? "journey" : user.role; };
 
 /** Form with one action, its error message and its busy state. */
 function Form({ action, label, children }) {

@@ -37,7 +37,11 @@ export const getRoutes = () => call("/me/routes");
 export const setLearned = (id, skills) => call(`/me/routes/${id}/learned`, { skills }, "PUT");
 export const deleteRoute = (id) => call(`/me/routes/${id}`, undefined, "DELETE");
 
+export const getFaculty = () => call("/faculty");
+export const setTaught = (skills) => call("/faculty/taught", { skills }, "PUT");
+
 export const getOverview = () => call("/admin/overview");
 export const getUsers = () => call("/admin/users");
+export const addFaculty = (username) => call("/admin/faculty", { username });
 export const setActive = (id, active) => call(`/admin/users/${id}/active`, { active }, "PUT");
 export const resetPassword = (id) => call(`/admin/users/${id}/password`, undefined, "POST");

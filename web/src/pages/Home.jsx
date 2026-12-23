@@ -7,6 +7,7 @@ const go = (page) => { window.location.hash = page; };
 const day = (date) => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 
 export default function Home({ theme, user, options, network, profile, setProfile, proposal, routes, setShown }) {
+  const teacher = user?.role === "faculty";
   const route = routes[0];
   const role = route?.role ?? proposal?.analysis.role ?? profile.role;
   const field = network?.roles.find((item) => item.name === role)?.field;
@@ -37,14 +38,15 @@ export default function Home({ theme, user, options, network, profile, setProfil
     <main tabIndex={-1}>
       <section className="hero sky">
         <div className="hero-text">
-          <h1>Hey, {user?.username ?? "Explorer"}! {next && route
+          <h1>Hey, {user?.username ?? "Explorer"}! {teacher ? "See what companies ask of your students." : next && route
             ? `${next.skill} is your next discovery.`
             : progress && !next ? `You made it to ${role}.` : `Ready to discover what it takes to become ${withArticle(role)}?`}</h1>
-          <p>{route ? `${plural(progress.weeksLeft, "week")} of study left on your route to ${role}.`
+          <p>{teacher ? "Compare the skills in the internship offers with your courses." : route ? `${plural(progress.weeksLeft, "week")} of study left on your route to ${role}.`
             : "Discover your potential. Explore your career. Build your future."}</p>
           <div className="buttons">
-            <button type="button" className="button" onClick={carryOn}>{roadmap ? "Continue My Journey" : "Start My Journey"}</button>
-            <a className="button second" href="#radar">Explore Career Paths</a>
+            {teacher ? <a className="button" href="#faculty">Compare with my courses</a>
+              : <button type="button" className="button" onClick={carryOn}>{roadmap ? "Continue My Journey" : "Start My Journey"}</button>}
+            <a className="button second" href="#radar">{teacher ? "Open the Career Radar" : "Explore Career Paths"}</a>
           </div>
         </div>
         <img className="hero-city" src={cityOf(theme)} alt="" width="1700" height="1056" />
@@ -55,7 +57,7 @@ export default function Home({ theme, user, options, network, profile, setProfil
       </section>
 
       <div className="page">
-        <section className={progress ? "mission" : "mission empty"} style={{ "--line": colourOf(field) }}>
+        {!teacher && <section className={progress ? "mission" : "mission empty"} style={{ "--line": colourOf(field) }}>
           <img src={planetOf(field)} alt="" />
           <div className="destination">
             <h2>{role}</h2>
@@ -75,10 +77,10 @@ export default function Home({ theme, user, options, network, profile, setProfil
             <p className="invite">No route yet. Tell the Skill Scanner what you already know, and the agents will draw one from real offers.
               {" "}<a href="#scanner">Open the Skill Scanner</a></p>
           )}
-        </section>
+        </section>}
 
         <section>
-          <h2>Three agents work for you</h2>
+          <h2>{teacher ? "Three agents work for your students" : "Three agents work for you"}</h2>
           <ul className="agents">
             <li><a href="#radar"><img src={islandOf("Power BI", options.skill_types).image} alt="" />
               <h3>Job Intelligence</h3><p>Reads the offers, sorts them by field and counts the skills they ask for.</p><span>Open the Career Radar</span></a></li>
@@ -89,15 +91,15 @@ export default function Home({ theme, user, options, network, profile, setProfil
           </ul>
         </section>
 
-        <section>
+        {!teacher && <section>
           <h2>Recent activity</h2>
           {activity.length ? (
             <ul className="activity">{activity.map((item) => <li key={item.text}><Icon name="map" /><span>{item.text}</span>{item.when && <time>{item.when}</time>}</li>)}</ul>
           ) : <p className="lead">Your scans and your saved routes will appear here.</p>}
-        </section>
+        </section>}
       </div>
 
-      {network && (
+      {network && !teacher && (
         <section className="galaxy">
           <div className="page">
             <h2>Choose a destination in the galaxy</h2>

@@ -1,4 +1,6 @@
 """Accounts, saved routes and administration: rights, privacy and errors."""
+import sqlite3
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -143,7 +145,8 @@ def test_a_student_cannot_reach_the_routes_of_another():
 
 # ------------------------------------------------------------------ administration
 ADMIN_CALLS = [("GET", "/api/admin/overview", None), ("GET", "/api/admin/users", None),
-               ("PUT", "/api/admin/users/1/active", {"active": False}), ("POST", "/api/admin/users/1/password", None)]
+               ("PUT", "/api/admin/users/1/active", {"active": False}), ("POST", "/api/admin/users/1/password", None),
+               ("POST", "/api/admin/faculty", {"username": "prof"})]
 
 
 @pytest.mark.parametrize("method, url, body", ADMIN_CALLS)
@@ -152,9 +155,10 @@ def test_administration_is_closed_to_others(method, url, body):
     assert _client("sami").request(method, url, json=body).status_code == 403
 
 
-def test_nobody_can_register_as_administrator():
+@pytest.mark.parametrize("role", ["admin", "faculty"])
+def test_nobody_can_choose_their_role(role):
     client = _client()
-    client.post("/api/account", json={"username": "sami", "password": GOOD, "role": "admin"})
+    client.post("/api/account", json={"username": "sami", "password": GOOD, "role": role})
     assert client.get("/api/me").json()["role"] == "student"
 
 
@@ -177,6 +181,79 @@ def test_group_figures_count_each_student_once():
     assert group["to_learn"] == [{"name": "SQL", "students": 3}] and group["progress"] == 0
 
 
+def test_a_choice_made_by_too_few_students_is_hidden():
+    for name in ("sami", "lina", "omar"):
+        client = _client(name)
+        _save_route(client)
+    analysis = client.post("/api/analyses", json={"role": "Data Scientist", "skills": ["Python"]}).json()
+    saved = client.post(f"/api/analyses/{analysis['id']}/save", json={"kept": ["SQL"], "approved": True})
+    assert saved.status_code == 201
+    assert [row["name"] for row in accounts.group_figures()["roles"]] == ["Data Analyst"]
+
+
+# ------------------------------------------------------------------ faculty
+def _faculty(admin, username="prof"):
+    temporary = admin.post("/api/admin/faculty", json={"username": username}).json()["temporary_password"]
+    client = TestClient(app)
+    assert client.post("/api/session", json={"username": username, "password": temporary}).json()["must_change"]
+    assert client.get("/api/faculty").status_code == 403                    # temporary password first
+    assert client.put("/api/me/password", json={"current": temporary, "new": GOOD}).json()["role"] == "faculty"
+    return client
+
+
+def test_faculty_page_is_only_for_faculty():
+    admin = _admin()
+    for client, status in ((_client(), 401), (_client("sami"), 403), (admin, 403), (_faculty(admin), 200)):
+        assert client.get("/api/faculty").status_code == status
+        assert client.put("/api/faculty/taught", json={"skills": []}).status_code == status
+
+
+@pytest.mark.parametrize("method, url, body", ADMIN_CALLS)
+def test_faculty_cannot_use_the_administration(method, url, body):
+    assert _faculty(_admin()).request(method, url, json=body).status_code == 403
+
+
+def test_faculty_sees_totals_without_names():
+    prof = _faculty(_admin())
+    for name in ("sami", "lina"):
+        _save_route(_client(name))
+    assert prof.get("/api/faculty").json()["group"]["to_learn"] == []       # group too small
+    _save_route(_client("omar"))
+    answer = prof.get("/api/faculty")
+    assert answer.json()["group"]["to_learn"] == [{"name": "SQL", "students": 3}]
+    assert not any(name in answer.text for name in ("sami", "lina", "omar"))
+
+
+def test_each_faculty_member_keeps_their_courses():
+    admin = _admin()
+    prof, colleague = _faculty(admin), _faculty(admin, "colleague")
+    saved = prof.put("/api/faculty/taught", json={"skills": ["Python", "python", "Not a skill", "SQL"]})
+    assert saved.json()["taught"] == ["Python", "SQL"] == prof.get("/api/faculty").json()["taught"]
+    assert colleague.get("/api/faculty").json()["taught"] == []
+    assert admin.post("/api/admin/faculty", json={"username": "PROF"}).status_code == 409
+
+
+def test_older_database_is_upgraded_without_loss():
+    student = _client("sami")
+    _save_route(student)
+    with accounts._db() as db:
+        users = [tuple(row) for row in db.execute("SELECT * FROM users")]
+    old = accounts.USERS.replace("'faculty', ", "")
+    raw = sqlite3.connect(accounts.DB_FILE)
+    raw.executescript(f"CREATE TABLE u{old}; INSERT INTO u SELECT * FROM users; DROP TABLE users; "
+                      "ALTER TABLE u RENAME TO users; DROP TABLE courses;")
+    raw.close()
+
+    assert student.get("/api/me").json()["username"] == "sami" and len(student.get("/api/me/routes").json()) == 1
+    with accounts._db() as db:
+        assert [tuple(row) for row in db.execute("SELECT * FROM users")] == users
+    accounts.create_user("prof", GOOD, role="faculty")
+    student.post("/api/me/delete", json={"password": GOOD})                 # the links between tables still work
+    with accounts._db() as db:
+        assert db.execute("SELECT COUNT(*) FROM routes").fetchone()[0] == 0
+
+
+# ------------------------------------------------------------------ management of the accounts
 def test_block_and_unblock_an_account():
     student, admin = _client("sami"), _admin()
     user = next(u for u in admin.get("/api/admin/users").json() if u["username"] == "sami")

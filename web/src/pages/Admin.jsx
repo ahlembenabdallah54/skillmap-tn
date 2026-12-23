@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { getOverview, getUsers, resetPassword, setActive } from "../api.js";
+import { addFaculty, getOverview, getUsers, resetPassword, setActive } from "../api.js";
 
+const TYPES = { admin: "Administrator", faculty: "Faculty", student: "Student" };
 const percent = (value) => `${Math.round(value * 100)}%`;
 const day = (date) => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -11,6 +12,7 @@ function Totals({ title, rows }) {
       <ol className="totals">
         {rows.map((row) => <li key={row.name}><span>{row.name}</span><strong>{row.students}</strong></li>)}
       </ol>
+      {!rows.length && <p>No choice is shared by enough students yet.</p>}
     </div>
   );
 }
@@ -40,6 +42,17 @@ function Users({ me }) {
     });
   }
 
+  async function add(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const username = new FormData(form).get("username").trim();
+    await attempt(async () => {
+      setTemporary({ username, password: (await addFaculty(username)).temporary_password });
+      form.reset();
+      setUsers(await getUsers());
+    });
+  }
+
   const shown = users.filter((user) => user.username.toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <section>
@@ -48,6 +61,11 @@ function Users({ me }) {
         <label className="search">Find a username <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
       </div>
       <p className="small">You can help with access. The routes and skills of a student stay private.</p>
+      <form className="add" onSubmit={add}>
+        <label>New faculty member <input type="text" name="username" required minLength={3} maxLength={30} pattern="[A-Za-z0-9._\-]+"
+          title="3 to 30 letters, digits, dots, dashes or underscores" placeholder="Username" autoComplete="off" /></label>
+        <button className="button small">Create faculty account</button>
+      </form>
       {temporary && (
         <p className="notice warning" role="status">
           Temporary password of {temporary.username}: <code>{temporary.password}</code>. Give it to them now, it is shown only once.{" "}
@@ -62,7 +80,7 @@ function Users({ me }) {
             {shown.map((user) => (
               <tr key={user.id}>
                 <td><strong>{user.username}</strong></td>
-                <td>{user.role === "admin" ? "Administrator" : "Student"}</td>
+                <td>{TYPES[user.role]}</td>
                 <td>{day(user.created_at)}</td>
                 <td>{!user.active ? "Blocked" : user.must_change ? "Waiting for a new password" : "Active"}</td>
                 <td>
@@ -102,14 +120,14 @@ export default function Admin({ user, network }) {
 
       <section>
         <h2>What students are preparing for</h2>
-        {group.roles.length ? (
+        {group.progress !== null ? (
           <>
             <p>Together, they have learned {percent(group.progress)} of the skills they planned.</p>
             <div className="pair">
               <Totals title="Chosen roles" rows={group.roles} />
               <Totals title="Skills still to learn" rows={group.to_learn} />
             </div>
-            <p className="small">Totals only: a student counts once per role and once per skill.</p>
+            <p className="small">Totals only: a student counts once per role and once per skill. A choice made by fewer than {group.minimum} students is hidden.</p>
           </>
         ) : <p>These totals appear when at least {group.minimum} students have saved a route, so that nobody can be recognized.</p>}
       </section>

@@ -20,7 +20,8 @@ Open http://localhost:8000. Python serves the built pages from `src/api/static`,
 |---|---|
 | Visitor | Scan skills, read the map, look at the Career Radar |
 | Student | Save routes, mark learned skills, change the password, delete the account |
-| Administrator | See group totals, help with access, check the model and the agent journal |
+| Faculty | Compare the requested skills with their courses, see student totals |
+| Administrator | Create faculty accounts, see group totals, help with access, check the model and the agent journal |
 
 Create the first administrator in a terminal (nobody can register as administrator on the site):
 
@@ -30,8 +31,9 @@ python -m src.api.create_admin
 
 - Accounts are in `data/accounts.db`. Git ignores this file: never share it.
 - Passwords are hashed with scrypt, session keys with SHA-256. Five wrong passwords block a username for five minutes.
-- An administrator never sees the routes, the skills or the password of a student.
-- Group totals appear from three students, so that nobody can be recognized.
+- Nobody can register as faculty: an administrator creates the account in Administration and gives the temporary password.
+- An administrator or a faculty member never sees the routes, the skills or the password of a student.
+- Group totals appear from three students, and a choice made by fewer than three is hidden, so that nobody can be recognized.
 
 ## Change it (Node.js 22 or later)
 
@@ -54,6 +56,7 @@ to update `src/api/static`, then commit both folders.
 | `src/pages/Scanner.jsx` | Skill Scanner: profile form and diagnosis |
 | `src/pages/MapPage.jsx` | Skillverse Map: the route, approval, station details |
 | `src/pages/Journey.jsx` | My Journey: saved routes, learned skills, achievements |
+| `src/pages/Faculty.jsx` | Faculty: requested skills compared with the courses |
 | `src/pages/Account.jsx`, `src/pages/Admin.jsx` | Account settings, administration |
 | `src/components/Kimo.jsx` | KIMO, with 8 poses |
 | `src/components/MetroMap.jsx` | Draws the metro line for any number of stations |

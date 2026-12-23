@@ -4,9 +4,11 @@ export default function Header({ page, user, ready, theme, onTheme, onLeave }) {
   const pages = [
     ["home", "Home Base", "home"],
     ["radar", "Career Radar", "radar"],
-    ["scanner", "Skill Scanner", "scan"],
-    ["map", "Skillverse Map", "map"],
-    user?.role === "admin" ? ["admin", "Administration", "admin"] : ["journey", "My Journey", "journal"],
+    ...(user?.role === "faculty" ? [["faculty", "Faculty", "faculty"]] : [
+      ["scanner", "Skill Scanner", "scan"],
+      ["map", "Skillverse Map", "map"],
+      user?.role === "admin" ? ["admin", "Administration", "admin"] : ["journey", "My Journey", "journal"],
+    ]),
   ];
   return (
     <header className="bar">

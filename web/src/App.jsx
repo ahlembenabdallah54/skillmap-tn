@@ -6,13 +6,14 @@ import Header from "./components/Header.jsx";
 import Kimo from "./components/Kimo.jsx";
 import Account from "./pages/Account.jsx";
 import Admin from "./pages/Admin.jsx";
+import Faculty from "./pages/Faculty.jsx";
 import Home from "./pages/Home.jsx";
 import Journey from "./pages/Journey.jsx";
 import MapPage from "./pages/MapPage.jsx";
 import Radar from "./pages/Radar.jsx";
 import Scanner from "./pages/Scanner.jsx";
 
-const PAGES = ["home", "radar", "scanner", "map", "journey", "account", "admin"];
+const PAGES = ["home", "radar", "scanner", "map", "journey", "account", "faculty", "admin"];
 const OLD_ADDRESSES = { route: "scanner", market: "radar", space: "journey" };
 const pageFromAddress = () => {
   const name = window.location.hash.slice(1);
@@ -23,7 +24,7 @@ const pageFromAddress = () => {
 function allowed(page, user) {
   if (user?.must_change) return "account";
   if (page === "journey") return user?.role === "student" ? page : "account";
-  if (page === "admin") return user?.role === "admin" ? page : "account";
+  if (page === "faculty" || page === "admin") return user?.role === page ? page : "account";
   return page;
 }
 
@@ -146,6 +147,7 @@ export default function App() {
           {page === "map" && <MapPage {...world} />}
           {page === "journey" && <Journey {...world} />}
           {page === "account" && <Account user={user} onChange={setUser} />}
+          {page === "faculty" && <Faculty network={network} options={options} />}
           {page === "admin" && <Admin user={user} network={network} />}
         </>
       ) : !error && <main className="page waiting"><Kimo pose="loading" size={12}><p role="status">Opening the Skillverse…</p></Kimo></main>}
