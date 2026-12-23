@@ -110,7 +110,7 @@ def test_unsupported_role_skips_job_retrieval():
         "final_response": ""
     }
 
-    with patch("src.agents.nodes.get_job_data") as mock_get_jobs:
+    with patch("src.agents.tools.get_job_data") as mock_get_jobs:
 
         result = skillmap_graph.invoke(initial_state)
 

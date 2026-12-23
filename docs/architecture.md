@@ -28,11 +28,13 @@ The system follows a modular architecture composed of five technical modules coo
 ### Module 3 — Machine Learning
 - Prepare and validate labeled data.
 - Train and evaluate classification models.
-- Classify job offers into four professional categories:
+- Classify job offers into six categories:
   1. Data & BI
   2. Software Development
   3. Systems & Networks
   4. Cloud / DevOps / Cybersecurity
+  5. Embedded & IoT
+  6. Non-IT
 
 **Output:** Classified job dataset and model evaluation results.
 
@@ -57,8 +59,8 @@ The system follows a modular architecture composed of five technical modules coo
 The main processing pipeline follows this sequence:
 
 1. Data Engineering prepares the cleaned job dataset.
-2. NLP extracts and normalizes technical skills.
-3. Machine Learning classifies job offers.
+2. Machine Learning classifies job offers.
+3. NLP extracts and normalizes the skills of the offers matching the target role.
 4. Market Analysis calculates demand and identifies skill gaps.
 5. Agentic AI coordinates the tools and generates explanations.
 

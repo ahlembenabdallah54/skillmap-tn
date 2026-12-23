@@ -1,47 +1,44 @@
+"""
+Run the agent from a terminal, at the root of the repository:
 
-from src.agents.graph import skillmap_graph
+    python -m src.agents.main "I want to become a Data Scientist" --skills Python SQL
+"""
 
+import argparse
+import sys
 
-initial_state = {
-    "user_query": "I want to become a Data Scientist",
-    "target_role": "",
-    "student_skills": ["Python"],
+from dotenv import load_dotenv
 
-    "jobs": [],
-    "extracted_skills": {},
-    "job_categories": [],
-
-    "market_analysis": {},
-    "skill_gap": {},
-
-    "recommendations": [],
-    "final_response": ""
-}
+from src.agents.graph import run_analysis
+from src.agents.tools import NoJobDataError
+from src.machine_learning.classifier import ModelNotFoundError
+from src.machine_learning.config import ROOT
 
 
-result = skillmap_graph.invoke(initial_state)
+def main():
+    parser = argparse.ArgumentParser(description="SKILLMAP TN career advisor")
+    parser.add_argument("query", nargs="?", default="I want to become a Data Scientist")
+    parser.add_argument("--skills", nargs="*", default=["Python"], help="skills you already have")
+    parser.add_argument("--hours", type=int, default=8, help="study hours per week")
+    args = parser.parse_args()
+    if args.hours <= 0:
+        parser.error("--hours must be positive")
 
-print("\n===== SKILLMAP TN RESULTS =====")
+    load_dotenv(ROOT / ".env")
 
-print("\nTarget role:")
-print(result["target_role"])
+    # Accented skill names must not crash on a Windows terminal
+    sys.stdout.reconfigure(encoding="utf-8")
 
-print("\nExtracted skills:")
-print(result["extracted_skills"])
+    try:
+        result = run_analysis(args.skills, user_query=args.query, hours_per_week=args.hours)
+    except ModelNotFoundError:
+        sys.exit("The classifier is not trained yet. Run:\n"
+                 "python -m src.machine_learning.train --model linear_svm --with-test")
+    except NoJobDataError as error:
+        sys.exit(str(error))
 
-print("\nJob categories:")
-print(result["job_categories"])
+    print(result["final_response"])
 
-print("\nMarket analysis:")
-print(result["market_analysis"])
 
-print("\nStudent skill gap:")
-print(result["skill_gap"])
-
-print("\nWorkflow completed successfully!")
-print("\nCareer recommendations:")
-for recommendation in result["recommendations"]:
-    print("-", recommendation)
-
-print("\nFinal career advisor response:")
-print(result["final_response"])
+if __name__ == "__main__":
+    main()

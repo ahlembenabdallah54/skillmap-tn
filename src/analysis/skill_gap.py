@@ -82,17 +82,19 @@ def formater_recommandations(resultat, n=5):
 
 
 # --------------------------------------------------------------------------- contrat agent
-def calculate_skill_gap(student_skills, demanded_skills):
+def calculate_skill_gap(student_skills, demanded_skills, canonique=nom_canonique):
     """
     Interface du Membre 4 pour l'agent (INTEGRATION_CONTRACTS.md).
 
     Compare deux listes de compétences (comparaison normalisée : Pandas = pandas, ML = Machine Learning).
+    canonique : fonction de normalisation des noms. À fournir quand demanded_skills vient d'une autre
+                taxonomie que celle de normalisation.py (l'agent passe celle de skill_normalizer).
     Retourne {"missing_skills": [...], "matched_skills": [...]}, dans l'ordre de demanded_skills.
     """
-    possedees = {cle(nom_canonique(c)) for c in lire_competences(student_skills)}
+    possedees = {cle(canonique(c)) for c in lire_competences(student_skills)}
     manquantes, acquises, vues = [], [], set()
     for brute in lire_competences(demanded_skills):
-        nom = nom_canonique(brute)
+        nom = canonique(brute)
         if cle(nom) in vues:
             continue
         vues.add(cle(nom))

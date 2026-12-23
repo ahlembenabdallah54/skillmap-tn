@@ -33,28 +33,36 @@ These contracts may be adjusted during integration.
 
 ## 4. Workflow Architecture
 
-The proposed workflow consists of the following stages:
+```text
+Orchestrator: analyze_request
+  -> Job Intelligence:  retrieve_jobs -> classify_jobs -> select_target_jobs -> extract_skills -> analyze_market
+  -> Career Diagnosis:  calculate_gap -> career_advisor
+  -> Career Planning:   build_roadmap
+Orchestrator: assemble_response
+```
 
-1. **Request Analysis**
-   - Identify the student's target career role.
+The order is fixed: there is no autonomous loop. The plan is a proposal until the student approves it.
 
-2. **Job Data Retrieval**
-   - Retrieve job offers using Member 1's function.
+- **Unknown role:** the workflow stops and lists the supported roles.
+- **Not enough offers:** the workflow says so instead of inventing a result.
+- Offers are classified before skill extraction, so the demand is measured only on offers matching the role.
 
-3. **Skill Extraction**
-   - Extract technical skills from job descriptions using Member 2's function.
+| File | Role |
+|---|---|
+| `roles.py` | Supported roles, link with the job categories, selection of the offers |
+| `tools.py` | Calls and validates the functions of Members 1 to 4 |
+| `agent_tools.py` | LangChain `@tool` functions and journal (`logs/agent_calls.jsonl`) |
+| `nodes.py`, `graph.py`, `state.py` | Orchestrator and three agents |
+| `llm.py` | Optional LLM: reads the request, words the explanation, checks the answer |
+| `evaluate_agents.py` | 15 test scenarios |
+| `roadmap.py` | Orders the skills (demand and prerequisites) and plans the weeks |
+| `learning_catalog.py` | Learning action, project, prerequisites and indicative hours per skill |
+| `main.py` | Command line |
+| `mock_tools.py` | Mock functions, used only with `SKILLMAP_MOCK=1` |
 
-4. **Job Classification**
-   - Classify job offers using Member 3's function.
-
-5. **Market Analysis**
-   - Analyze demanded skills using Member 4's function.
-
-6. **Skill Gap Analysis**
-   - Compare student skills with market requirements.
-
-7. **Career Advisor**
-   - Generate personalized recommendations and learning actions based on the analysis results.
+```bash
+python -m src.agents.main "I want to become a Data Analyst" --skills Python Excel --hours 10
+```
 
 ## 5. Technical Architecture
 
@@ -70,7 +78,7 @@ Statistical calculations, skill frequencies, job classification and skill-gap re
 
 The career advisor uses these verified results to generate explanations and recommendations.
 
-An LLM may later be integrated to improve explanations and roadmap generation, without replacing deterministic calculations.
+An optional LLM reads the request and words the explanation. It never replaces the calculations.
 
 ## 6. Development and Testing Strategy
 
@@ -84,17 +92,19 @@ An LLM may later be integrated to improve explanations and roadmap generation, w
 
 ## 7. Current Development Status
 
-- [x] Initial LangGraph workflow implemented.
-- [x] Shared workflow state created.
-- [x] Temporary Python tools implemented.
-- [x] Career Advisor node implemented.
-- [x] Career recommendations include priority and learning actions.
-- [x] Basic workflow tests implemented.
-- [ ] Integration with Member 1's real functions. *(available: `src.data_engineering.collector.get_job_data()` — not yet wired into `tools.py`)*
-- [ ] Integration with Member 2's real functions.
-- [ ] Integration with Member 3's real functions.
-- [ ] Integration with Member 4's real functions.
-- [ ] Complete workflow validation using real job-market data.
-- [ ] Final personalized career roadmap.
+- [x] LangGraph workflow, shared state and conditional routing.
+- [x] Integration with Members 1, 2, 3 and 4.
+- [x] Market analysis specific to the target role.
+- [x] Recommendations with priority, evidence and learning actions.
+- [x] Personalized career roadmap.
+- [x] Integration in the Streamlit application.
+- [ ] Validation on the complete corpus (the database is not versioned in Git).
 
-**Current limitation:** The workflow currently uses mock job data and temporary analysis functions. Its outputs are for development and testing only, not real Tunisian job-market conclusions.
+## 8. Limitations
+
+- Without the database or a CSV export, the agent uses the 560 labelled offers stored in Git.
+  Part of them was selected on purpose to train the classifier: the percentages do not represent the whole market.
+- When fewer than 15 offers match a role, the whole job category is analyzed and the user is told.
+- Hours, prerequisites and projects are written by the team. They are not measured from the offers.
+- The LLM is optional and does not choose the tools. Its explanation is rejected if it contains a number or a
+  known skill absent from the results; other wording errors are still possible.

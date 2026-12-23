@@ -63,7 +63,7 @@ Il n'est **pas** une probabilité calibrée : il sert à repérer les cas incert
 
 | Fichier | Rôle |
 |---|---|
-| `src/agents/tools.py` | L'outil `classify_jobs` de l'agent appelle le vrai modèle. Si le modèle est absent : repli sur le classifieur *mock* avec un avertissement (`SKILLMAP_STRICT_ML=1` pour lever une erreur à la place) |
+| `src/agents/tools.py` | L'outil `classify_jobs` de l'agent appelle le vrai modèle. Si le modèle est absent : `ModelNotFoundError` (repli sur le classifieur *mock* seulement avec `SKILLMAP_MOCK=1`) |
 | `app/ml_classification.py` | Page Streamlit : classer une annonce, voir l'évaluation (holdout + validation croisée), explorer les données, erreurs et termes les plus importants |
 
 ### Tests (`tests/`)

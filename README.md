@@ -31,11 +31,49 @@ Doua Ghidaoui
 Fatma Hmissi 
 Rayen Ouerteni
 
-## Quick start (Data Engineering module)
+## Quick start
 
-See [`src/data_engineering/README.md`](src/data_engineering/README.md) for installation, collection,
-the Job Monitor (`streamlit run app/job_monitor.py`) and the `cleaned_jobs.csv` export.
+Python 3.11 or 3.12, from the root of the repository (Windows PowerShell):
 
-## Project Status
+```powershell
+python -m venv .venv311
+.\.venv311\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m src.machine_learning.train --model linear_svm --with-test
+python -m streamlit run app/main.py
+```
 
-🚧 Under development
+The training step is required once: the model file is not stored in Git.
+
+| Page | Content |
+|---|---|
+| Career advisor | Student profile, diagnosis and roadmap approved by the student |
+| Market explorer | University view: job categories and most demanded skills |
+| Skill extraction | Skills of a job offer, with the evidence (NLP module) |
+| Classification | Classifier demo and evaluation (Machine Learning module) |
+| Job monitor | Collection, import and export of offers (Data Engineering module) |
+
+## Optional settings
+
+Copy `.env.example` to `.env` (never commit `.env`).
+
+- **LLM:** set `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` for any provider with an OpenAI-compatible API.
+  Without them, the application uses fixed rules. All the figures come from Python code in both cases.
+- **spaCy blocked by Windows:** set `SKILLMAP_USE_SPACY=0`. The search gives the same results.
+
+Run the tests with `python -m pytest tests -q`.
+
+## Data
+
+The application uses the first available source: the SQLite database, then the exported CSV files,
+then the 560 labelled offers stored in Git. The page always shows which one is used.
+To collect or import offers, see [`src/data_engineering/README.md`](src/data_engineering/README.md).
+
+## Documentation
+
+- [Compliance with the specification (French)](docs/conformite_cahier_des_charges.md)
+- [Architecture](docs/architecture.md)
+- [Agent workflow](src/agents/README.md)
+- [Classification](src/machine_learning/README.md)
+- [Skill extraction](src/nlp/README.md)
+- [Skill gap method (French)](docs/methodologie_skill_gap.md)

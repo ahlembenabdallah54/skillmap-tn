@@ -79,7 +79,7 @@ jobs = get_job_data()   # [{"job_id", "source", "source_url", "title", "descript
 - Toutes les valeurs sont des `str` (jamais `None`) ; `posted_date` est `AAAA-MM-JJ` ou `""`.
 - Base absente → `FileNotFoundError` explicite ; base vide → `[]`. Aucune donnée n'est inventée.
 - `cleaned_jobs.csv` est écrit en UTF-8 **sans BOM**, colonnes du contrat 4.1 de `docs/integration_guide.md`.
-- Les tools des agents (`src/agents/tools.py`) utilisent encore le mock : le remplacement est à faire avec le Membre 5.
+- Les tools des agents (`src/agents/tools.py`) appellent `get_job_data()` ; base absente ou vide → export CSV, puis échantillon étiqueté.
 
 ## Règles du pipeline
 - Compteurs : reçues = nouvelles + mises à jour + doublons + déjà vues + rejetées + échecs + en attente.

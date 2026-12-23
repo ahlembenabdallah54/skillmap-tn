@@ -7,8 +7,8 @@ This document defines the expected interfaces between
 the LangGraph workflow (Member 5) and the Python
 implementations developed by Members 1, 2, 3 and 4.
 
-These contracts are proposed interfaces and must be
-validated against the actual implementations.
+`tools.py` connects the real implementations and validates every
+input and output. Set `SKILLMAP_MOCK=1` to use the mock tools (tests only).
 
 ## Member 1 - Data Engineering
 
@@ -91,9 +91,10 @@ A skill-frequency dictionary.
 Expected output:
 A dictionary containing:
 - most_demanded_skills: list[str]
-- total_jobs: int
+- total_jobs: int, the number of analyzed offers (denominator of the demand)
 
-The exact definition of total_jobs must be confirmed.
+The agent passes `total_jobs=len(target_jobs)` and adds `skill_demand`:
+`[{"skill", "offers", "total", "share", "rank"}]`.
 
 ## Member 4 - Skill Gap Analysis
 
@@ -103,6 +104,8 @@ calculate_skill_gap(student_skills, demanded_skills)
 Input:
 - student_skills: list[str]
 - demanded_skills: list[str]
+- canonique (optional): function that normalizes skill names. The agent passes the
+  taxonomy of Member 2 (`skill_normalizer`), the one used to extract the skills.
 
 Expected output:
 A dictionary containing:
