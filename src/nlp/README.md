@@ -22,7 +22,7 @@
 | `preprocessing.py` | text normalization, sections (sujet / missions / profil), skills-line detection, language detection |
 | `skills_taxonomy.json` | canonical skills, aliases, category, `scope` (any / no_sujet / list_only) |
 | `skill_normalizer.py` | `normalize_skill()` / `normalize_skills()`: any spelling -> canonical name (also usable for student skills) |
-| `skill_extractor.py` | `extract_job_skills(title, description)`: pass 1 explicit list, pass 2 spaCy PhraseMatcher; `extract_skills()` keeps the old signature |
+| `skill_extractor.py` | `extract_job_skills(title, description)`: pass 1 explicit list, pass 2 spaCy PhraseMatcher (plain Python fallback with the same results if spaCy cannot load; `SKILLMAP_USE_SPACY=0` forces it); `extract_skills()` keeps the old signature |
 | `build_jobs_with_skills.py` | produces `jobs_with_skills.csv` and `jobs_nlp_enriched.csv` |
 | `eda.py` | exploratory analysis, writes `data/processed/nlp_eda/` (incl. `unmapped_terms.csv`) |
 | `make_gold_sample.py`, `evaluate_extractor.py` | annotation sample and precision / recall |

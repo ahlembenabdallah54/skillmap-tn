@@ -52,7 +52,7 @@ The objective is to develop one coherent application through independent but con
 
 **Responsibilities:**
 - Prepare and inspect the classification dataset.
-- Define and validate the four job categories.
+- Define and validate the six job categories.
 - Train and evaluate suitable classification models.
 - Compare model performance.
 - Save the selected model and evaluation results.
@@ -62,6 +62,8 @@ The objective is to develop one coherent application through independent but con
 2. Software Development
 3. Systems & Networks
 4. Cloud / DevOps / Cybersecurity
+5. Embedded & IoT
+6. Non-IT
 
 **Expected output:**
 A classified dataset containing a `predicted_category` field, together with model evaluation results.

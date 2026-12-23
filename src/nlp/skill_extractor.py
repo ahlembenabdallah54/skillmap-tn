@@ -17,6 +17,8 @@ Sortie principale : extract_job_skills(title, description) -> dict
 Compatibilite    : extract_skills(text, with_evidence=False), meme signature que src/nlp/skills_extractor.py.
 """
 from __future__ import annotations
+import logging
+import os
 import re
 from functools import lru_cache
 
@@ -28,16 +30,30 @@ _SECTION_RANK = {"missions": 0, "profil": 1, "texte": 2, "sujet": 3, "titre": 4}
 _CONTEXT = 40  # caracteres de contexte autour de la preuve
 
 
-class _Engine:
-    def __init__(self):
-        import spacy
-        from spacy.matcher import PhraseMatcher
-        from spacy.tokens import Doc
+class _PhraseIndex:
+    """Recherche de suites de tokens en Python pur : memes resultats que le PhraseMatcher de spaCy."""
 
-        self.Doc = Doc
-        self.nlp = spacy.blank("fr")          # pas de modele a telecharger
-        self.ci = PhraseMatcher(self.nlp.vocab, attr="LOWER")
-        self.cs = PhraseMatcher(self.nlp.vocab, attr="ORTH")
+    def __init__(self):
+        self.by_first = {}                    # premier token -> {(tokens, competence)}
+
+    def add(self, name, token_lists):
+        for tokens in token_lists:
+            if tokens:
+                self.by_first.setdefault(tokens[0], set()).add((tuple(tokens), name))
+
+    def __call__(self, words):
+        for i, word in enumerate(words):
+            for tokens, name in self.by_first.get(word, ()):
+                if tuple(words[i:i + len(tokens)]) == tokens:
+                    yield name, i, i + len(tokens)
+
+
+class _Engine:
+    """Moteur de repli, sans spaCy : certains PC Windows bloquent les DLL de spaCy."""
+
+    def __init__(self):
+        self.ci = _PhraseIndex()              # insensible a la casse
+        self.cs = _PhraseIndex()              # sensible a la casse
         tax = load_taxonomy()
         self.meta = {}
         for s in tax["skills"]:
@@ -51,9 +67,11 @@ class _Engine:
         return [text[a:b] for a, b in tokenize(text)]
 
     def _add(self, matcher, name, token_lists):
-        docs = [self.Doc(self.nlp.vocab, words=t) for t in token_lists if t]
-        if docs:
-            matcher.add(name, docs)
+        matcher.add(name, token_lists)
+
+    def _matches(self, words):
+        yield from self.ci([w.lower() for w in words])
+        yield from self.cs(words)
 
     def find(self, text):
         """[(competence, debut, fin)] en offsets de `text`."""
@@ -61,17 +79,52 @@ class _Engine:
         spans = tokenize(folded)
         if not spans:
             return []
-        doc = self.Doc(self.nlp.vocab, words=[folded[a:b] for a, b in spans])
-        found = set()
+        found = {(name, spans[a][0], spans[b - 1][1])
+                 for name, a, b in self._matches([folded[a:b] for a, b in spans])}
+        return sorted(found, key=lambda m: (m[1], m[2]))
+
+
+class _SpacyEngine(_Engine):
+    """Meme recherche avec le PhraseMatcher de spaCy (moteur par defaut)."""
+
+    def __init__(self):
+        import spacy
+        from spacy.matcher import PhraseMatcher
+        from spacy.tokens import Doc
+
+        self.Doc = Doc
+        self.vocab = spacy.blank("fr").vocab  # pas de modele a telecharger
+        super().__init__()
+        self.ci, py_ci = PhraseMatcher(self.vocab, attr="LOWER"), self.ci
+        self.cs, py_cs = PhraseMatcher(self.vocab, attr="ORTH"), self.cs
+        for matcher, index in ((self.ci, py_ci), (self.cs, py_cs)):
+            for phrases in index.by_first.values():
+                for tokens, name in phrases:
+                    matcher.add(name, [Doc(self.vocab, words=list(tokens))])
+
+    def _matches(self, words):
+        doc = self.Doc(self.vocab, words=words)
         for matcher in (self.ci, self.cs):
             for mid, a, b in matcher(doc):
-                found.add((self.nlp.vocab.strings[mid], spans[a][0], spans[b - 1][1]))
-        return sorted(found, key=lambda m: (m[1], m[2]))
+                yield self.vocab.strings[mid], a, b
 
 
 @lru_cache(maxsize=1)
 def _engine() -> _Engine:
-    return _Engine()
+    """spaCy PhraseMatcher ; repli en Python pur (memes resultats) si spaCy ne se charge pas."""
+    if os.getenv("SKILLMAP_USE_SPACY") == "0":
+        return _Engine()
+    try:
+        return _SpacyEngine()
+    except Exception as erreur:   # DLL bloquee : ImportError, puis KeyError aux essais suivants
+        logging.getLogger(__name__).warning(
+            "spaCy indisponible (%s) : recherche en Python pur. Mettre SKILLMAP_USE_SPACY=0 dans .env "
+            "pour ne plus essayer de le charger.", type(erreur).__name__)
+        return _Engine()
+
+
+def engine_name() -> str:
+    return "spaCy PhraseMatcher" if isinstance(_engine(), _SpacyEngine) else "Python"
 
 
 def _in_spans(pos, spans):
